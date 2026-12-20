@@ -52,3 +52,6 @@ aos/app/google-services.json
 
 # 개발용 업로드 (UPLOAD_DIR)
 uploads/
+
+# Vercel 연결 정보
+.vercel

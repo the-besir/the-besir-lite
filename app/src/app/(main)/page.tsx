@@ -3,6 +3,7 @@
 import { num, type HomeTask } from '@lite/shared';
 import { BarChart, Card, CardHeader, Skeleton, StatTile, cn } from '@lite/ui';
 import { AlertTriangle, ChevronRight, Heart, Link2, MessageCircleWarning, MessagesSquare, PenSquare, Sparkles, Star, ThumbsDown, ThumbsUp, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { InboxPreview } from '@/components/inbox-preview';
 import { api } from '@/lib/api';
@@ -18,20 +19,26 @@ const TASK_ICON: Record<HomeTask['kind'], { icon: typeof Heart; cls: string }> =
   billing: { icon: AlertTriangle, cls: 'bg-bad-soft text-bad' },
 };
 
-function greet() {
-  const h = new Date().getHours();
-  return h < 11 ? '좋은 아침이에요' : h < 17 ? '오늘도 힘내세요' : '오늘 하루 고생 많으셨어요';
+/** 시간대 인사. 서버(빌드 때 · UTC)와 휴대폰 시간이 달라 화면이 어긋나지 않게, 화면에 뜬 뒤에 고른다 */
+function useGreet() {
+  const [g, setG] = useState('');
+  useEffect(() => {
+    const h = new Date().getHours();
+    setG(h < 11 ? '좋은 아침이에요' : h < 17 ? '오늘도 힘내세요' : '오늘 하루 고생 많으셨어요');
+  }, []);
+  return g;
 }
 
 export default function HomePage() {
   const { me, storeId } = useApp();
+  const greet = useGreet();
   const q = useQuery(storeId ? `home:${storeId}` : null, () => api.home(storeId!));
   const h = q.data;
 
   return (
     <div>
       <div className="mb-5 pt-2 lg:mb-7 lg:pt-0">
-        <p className="text-sm font-medium text-ink-3">{greet()}, {me?.name ?? '사장'}님</p>
+        <p className="text-sm font-medium text-ink-3">{greet && `${greet}, `}{me?.name ?? '사장'}님</p>
         <h1 className="mt-1 text-[26px] leading-tight font-extrabold tracking-tight lg:text-[28px]">
           {h ? (
             h.todo > 0 ? (

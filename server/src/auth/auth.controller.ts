@@ -16,6 +16,11 @@ class OauthDto {
   @IsOptional() @IsString() @MaxLength(2000) user?: string;
 }
 
+class OperatorGoogleDto {
+  @IsString() @MaxLength(2000) code!: string;
+  @IsString() @MaxLength(500) redirectUri!: string;
+}
+
 class DevLoginDto {
   @IsEmail() email!: string;
   @IsOptional() @IsString() @MaxLength(40) name?: string;
@@ -34,6 +39,14 @@ export class AuthController {
   @HttpCode(200)
   oauth(@Param('provider') provider: string, @Body() d: OauthDto) {
     return this.auth.oauth(provider, d.code ?? '', d.redirectUri ?? '', d.state, { idToken: d.idToken, user: d.user });
+  }
+
+  /** 운영자 콘솔: 구글 로그인 (사장님 계정은 안 만든다) */
+  @Post('auth/operator/google')
+  @Public()
+  @HttpCode(200)
+  operatorGoogle(@Body() d: OperatorGoogleDto) {
+    return this.auth.operatorGoogle(d.code, d.redirectUri);
   }
 
   @Post('auth/dev-login')

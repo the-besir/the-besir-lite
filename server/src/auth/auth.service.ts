@@ -9,6 +9,7 @@ import { ConnectionOps } from '../core/connection-ops.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { appleProfile, kakaoProfile, naverProfile, type SocialProfile } from './oauth-providers';
 import type { JwtPayload } from './auth.types';
+import { googleProfile, operatorAllowed, type GoogleProfile } from './google-login';
 
 const ID_FIELD = { kakao: 'kakaoId', naver: 'naverId', apple: 'appleId' } as const;
 
@@ -30,7 +31,7 @@ export class AuthService {
   /** 새 사장님: 프로 14일 체험 (카드 없이, 끝나면 무료) */
   private async createOwner(
     d: { name: string; email: string | null; role?: Role } & Partial<
-      Pick<User, 'avatarUrl' | 'phone' | 'kakaoId' | 'naverId' | 'appleId'>
+      Pick<User, 'avatarUrl' | 'phone' | 'kakaoId' | 'naverId' | 'appleId' | 'googleId'>
     >,
   ) {
     return this.prisma.user.create({
@@ -89,6 +90,37 @@ export class AuthService {
     return { token: this.token(u), me: await this.account.me(u.id), isNew };
   }
 
+  /**
+   * 운영자 콘솔 구글 로그인. 사장님 계정은 만들지 않는다.
+   * - 구글 계정이 이미 운영자로 연결돼 있으면 들어온다
+   * - 같은 이메일의 운영자가 있으면 구글 계정을 연결한다
+   * - 처음이면 ADMIN_EMAILS · ADMIN_EMAIL_DOMAINS 에 맞을 때만 운영자로 만든다
+   * 토큰은 로그인마다 따로라, 여러 기기 · 여러 곳에서 동시에 써도 서로 끊지 않는다.
+   */
+  async operatorGoogle(code: string, redirectUri: string) {
+    if (!code) throw new BadRequestException('로그인 코드가 없어요.');
+    return this.operatorFromGoogle(await googleProfile(code, redirectUri));
+  }
+
+  /** 확인된 구글 프로필 → 운영자 (시험에서도 쓴다) */
+  async operatorFromGoogle(g: GoogleProfile) {
+    const deny = () => new ForbiddenException('운영자로 등록되지 않은 계정이에요. 관리자에게 등록을 요청해 주세요.');
+    let u = await this.prisma.user.findFirst({ where: { googleId: g.id } });
+    if (u && (u.deletedAt || u.role !== 'OPERATOR')) throw deny();
+    if (!u) {
+      const byEmail = await this.prisma.user.findFirst({
+        where: { role: 'OPERATOR', deletedAt: null, googleId: null, email: { equals: g.email, mode: 'insensitive' } },
+      });
+      if (byEmail) u = await this.prisma.user.update({ where: { id: byEmail.id }, data: { googleId: g.id, avatarUrl: byEmail.avatarUrl ?? g.avatarUrl } });
+      else if (operatorAllowed(g)) {
+        u = await this.createOwner({ role: 'OPERATOR', name: g.name ?? g.email.split('@')[0], email: g.email, avatarUrl: g.avatarUrl, googleId: g.id });
+        await this.audit.log({ actorId: u.id, action: 'operator.signup', target: 'User', targetId: u.id, diff: { email: g.email } });
+      } else throw deny();
+    }
+    await this.audit.log({ actorId: u.id, action: 'operator.login', target: 'User', targetId: u.id });
+    return { token: this.token(u), me: await this.account.me(u.id) };
+  }
+
   /** 개발용 로그인 (AUTH_DEV=on) */
   async devLogin(email: string, name?: string, role?: Role) {
     if (!devAuth()) throw new ForbiddenException('개발용 로그인이 꺼져 있어요.');
@@ -120,6 +152,7 @@ export class AuthService {
         kakaoId: null,
         naverId: null,
         appleId: null,
+        googleId: null,
       },
     });
     await this.audit.log({ actorId: userId, action: 'user.delete', target: 'User', targetId: userId });

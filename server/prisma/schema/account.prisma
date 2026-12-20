@@ -14,6 +14,8 @@ model User {
   kakaoId    String?   @unique
   naverId    String?   @unique
   appleId    String?   @unique
+  /// 구글 로그인 (운영자 콘솔)
+  googleId   String?   @unique
   /// 알림 설정 { badReview, dailyDigest, weeklyReport, challenge }
   notify     Json?
   lastActiveAt DateTime?

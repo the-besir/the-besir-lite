@@ -1,0 +1,84 @@
+import { Injectable } from '@nestjs/common';
+import type { Me, Subscription as SubView } from '@lite/shared';
+import type { Subscription } from '@prisma/client';
+import { effectivePlan } from '../billing/limits';
+import { kstMonthStart } from '../common/kst';
+import { PrismaService } from '../prisma/prisma.service';
+
+export const REPLY_KINDS = ['ai.reply-draft', 'ai.reply-redo'];
+export const POST_KINDS = ['ai.post-write'];
+
+/** 사장님 구독 · 사용량 · 요금제 (여러 모듈이 같이 쓴다) */
+@Injectable()
+export class AccountService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async sub(userId: string): Promise<Subscription> {
+    return this.prisma.subscription.upsert({
+      where: { userId },
+      create: { userId, plan: 'free', status: 'free' },
+      update: {},
+    });
+  }
+
+  async plan(userId: string) {
+    return effectivePlan(await this.sub(userId));
+  }
+
+  /** 매장 주인의 요금제 */
+  async planOfStore(storeId: string) {
+    const s = await this.prisma.store.findUnique({ where: { id: storeId }, select: { ownerId: true } });
+    return s ? this.plan(s.ownerId) : effectivePlan(null);
+  }
+
+  /** 이번 달 사용량 (AiUsage.units 합) */
+  async usage(userId: string) {
+    const since = kstMonthStart();
+    const sum = async (kinds: string[]) =>
+      (
+        await this.prisma.aiUsage.aggregate({
+          where: { ownerId: userId, kind: { in: kinds }, createdAt: { gte: since } },
+          _sum: { units: true },
+        })
+      )._sum.units ?? 0;
+    const [aiReplies, aiPosts, stores] = await Promise.all([
+      sum(REPLY_KINDS),
+      sum(POST_KINDS),
+      this.prisma.store.count({ where: { ownerId: userId, deletedAt: null } }),
+    ]);
+    return { aiReplies, aiPosts, stores };
+  }
+
+  async subscriptionView(userId: string): Promise<SubView> {
+    const [s, usage, bm] = await Promise.all([
+      this.sub(userId),
+      this.usage(userId),
+      this.prisma.billingMethod.findUnique({ where: { userId } }),
+    ]);
+    const eff = effectivePlan(s);
+    // 체험이 끝났는데 루틴이 아직 안 돌았으면 화면에는 무료로
+    const expiredTrial = s.status === 'trialing' && eff.key === 'free';
+    return {
+      plan: expiredTrial ? 'free' : (eff.key),
+      status: expiredTrial ? 'free' : s.status,
+      cycle: s.cycle === 'yearly' ? 'yearly' : 'monthly',
+      trialEndsAt: s.trialEndsAt?.toISOString() ?? null,
+      currentPeriodEnd: s.currentPeriodEnd?.toISOString() ?? null,
+      cancelAtPeriodEnd: s.cancelAtPeriodEnd,
+      usage,
+      card: bm?.last4 ? { brand: bm.brand ?? '카드', last4: bm.last4 } : null,
+    };
+  }
+
+  async me(userId: string): Promise<Me> {
+    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    return {
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role,
+      avatarUrl: u.avatarUrl,
+      subscription: await this.subscriptionView(u.id),
+    };
+  }
+}

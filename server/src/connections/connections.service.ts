@@ -1,0 +1,231 @@
+import { BadRequestException, ForbiddenException, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { CHANNEL_KEYS, CHANNELS, channelsUpTo, josa, maskId, type ChannelKey } from '@lite/shared';
+import { Prisma } from '@prisma/client';
+import type { AuthUser } from '../auth/auth.types';
+import { StoreAccess } from '../auth/store-access';
+import { allowsChannel, channelBlockedReason } from '../billing/limits';
+import { encryptField, encryptJson } from '../common/crypto';
+import { apiUrl, appUrl, env, litePhase } from '../common/env';
+import { fetchJson, form } from '../common/http';
+import { AccountService } from '../core/account.service';
+import { AuditService } from '../core/audit.service';
+import { ConnectionOps } from '../core/connection-ops.service';
+import { JobsService } from '../jobs/jobs.service';
+import { kindFor } from '../jobs/kinds';
+import type { MetaOauth } from '../meta/meta.client';
+import { SnsService } from '../meta/sns.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { emptyConnection, toConnection } from '../views/views';
+
+const IG_SCOPES = [
+  'instagram_business_basic',
+  'instagram_business_content_publish',
+  'instagram_business_manage_comments',
+  'instagram_business_manage_insights',
+];
+const TH_SCOPES = ['threads_basic', 'threads_content_publish', 'threads_read_replies', 'threads_manage_replies', 'threads_manage_insights'];
+
+interface OauthState {
+  typ: 'oauth';
+  ch: 'ig' | 'th';
+  storeId: string;
+  uid: string;
+}
+
+@Injectable()
+export class ConnectionsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: StoreAccess,
+    private readonly account: AccountService,
+    private readonly jobs: JobsService,
+    private readonly ops: ConnectionOps,
+    private readonly audit: AuditService,
+    private readonly jwt: JwtService,
+    private readonly sns: SnsService,
+  ) {}
+
+  async list(u: AuthUser, storeId: string) {
+    await this.access.store(u, storeId);
+    const L = await this.prisma.connection.findMany({ where: { storeId } });
+    const by = new Map(L.map((c) => [c.channel, c]));
+    return CHANNEL_KEYS.map((ch) => {
+      const c = by.get(ch);
+      return c ? toConnection(c) : emptyConnection(storeId, ch);
+    });
+  }
+
+  async get(u: AuthUser, id: string) {
+    const { conn } = await this.access.connection(u, id);
+    return toConnection(conn);
+  }
+
+  /** 아이디 · 비번 채널 (네이버 · 배달앱 · POS): 저장하고 맥미니 로그인 작업을 쌓는다 */
+  async connectPassword(u: AuthUser, storeId: string, channel: string, username: string, password: string) {
+    const store = await this.access.store(u, storeId);
+    if (!(channel in CHANNELS)) throw new BadRequestException('모르는 채널이에요.');
+    const ch = channel as ChannelKey;
+    const meta = CHANNELS[ch];
+    if (meta.auth !== 'password') throw new BadRequestException(`${josa(meta.label, '은/는')} 로그인 버튼으로 연결해 주세요.`);
+    if (!channelsUpTo(litePhase()).some((c) => c.key === ch)) throw new BadRequestException(`${meta.label} 연결은 아직 준비 중이에요.`);
+    const plan = await this.account.plan(store.ownerId);
+    if (!allowsChannel(plan, ch)) throw new ForbiddenException(channelBlockedReason(plan, ch));
+    const kind = kindFor(ch, 'login');
+    if (!kind) throw new BadRequestException('이 채널은 연결할 수 없어요.');
+    const data = {
+      status: 'connecting' as const,
+      account: maskId(username.trim()),
+      usernameEnc: encryptField(username.trim()),
+      passwordEnc: encryptField(password),
+      error: null,
+      challenge: Prisma.DbNull,
+    };
+    const c = await this.prisma.connection.upsert({
+      where: { storeId_channel: { storeId, channel: ch } },
+      create: { storeId, channel: ch, ...data },
+      update: data,
+    });
+    await this.jobs.cancelForConnection(c.id);
+    await this.jobs.enqueue(kind, {}, { connectionId: c.id, storeId, priority: 1, maxAttempts: 2, dedupeKey: `login:${c.id}` });
+    await this.audit.log({ actorId: u.id, action: 'connection.connect', target: 'Connection', targetId: c.id, diff: { channel: ch } });
+    return toConnection(c);
+  }
+
+  /** 사장님이 추가 인증에 답함 (approve 는 빈 값) */
+  async answer(u: AuthUser, id: string, answer: string) {
+    const { conn } = await this.access.connection(u, id);
+    if (conn.status !== 'challenge') throw new BadRequestException('지금은 추가 인증을 기다리고 있지 않아요.');
+    const j = await this.prisma.job.findFirst({
+      where: { connectionId: id, state: 'challenge' },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!j) throw new BadRequestException('인증 시간이 지났어요. 다시 연결해 주세요.');
+    const ch = (j.challenge ?? {}) as Record<string, unknown>;
+    if (typeof ch.expiresAt === 'string' && Date.parse(ch.expiresAt) < Date.now())
+      throw new BadRequestException('인증 시간이 지났어요. 다시 연결해 주세요.');
+    await this.prisma.job.update({
+      where: { id: j.id },
+      data: { challenge: { ...ch, answer: answer.trim(), answeredAt: new Date().toISOString() } as Prisma.InputJsonValue },
+    });
+    const c = await this.prisma.connection.update({
+      where: { id },
+      data: { status: 'connecting', challenge: Prisma.DbNull },
+    });
+    return toConnection(c);
+  }
+
+  async remove(u: AuthUser, id: string) {
+    const { conn } = await this.access.connection(u, id);
+    await this.ops.disconnect(conn);
+    await this.audit.log({ actorId: u.id, action: 'connection.delete', target: 'Connection', targetId: id, diff: { channel: conn.channel } });
+    return { ok: true };
+  }
+
+  // ───────── 인스타 · 스레드 OAuth
+
+  private app(ch: 'ig' | 'th') {
+    const id = env(ch === 'ig' ? 'META_IG_APP_ID' : 'META_TH_APP_ID');
+    const secret = env(ch === 'ig' ? 'META_IG_APP_SECRET' : 'META_TH_APP_SECRET');
+    if (!id || !secret) throw new ServiceUnavailableException(`${CHANNELS[ch].label} 연결이 설정되지 않았어요.`);
+    return { id, secret, redirect: `${apiUrl()}/api/v1/oauth/${ch}/callback` };
+  }
+
+  async oauthStart(u: AuthUser, channel: string, storeId: string) {
+    if (channel !== 'ig' && channel !== 'th') throw new BadRequestException('인스타 · 스레드만 로그인으로 연결해요.');
+    const store = await this.access.store(u, storeId);
+    const plan = await this.account.plan(store.ownerId);
+    if (!allowsChannel(plan, channel)) throw new ForbiddenException(channelBlockedReason(plan, channel));
+    const a = this.app(channel);
+    const state = this.jwt.sign({ typ: 'oauth', ch: channel, storeId, uid: u.id } satisfies OauthState, { expiresIn: '15m' });
+    const qs = new URLSearchParams({
+      client_id: a.id,
+      redirect_uri: a.redirect,
+      response_type: 'code',
+      scope: (channel === 'ig' ? IG_SCOPES : TH_SCOPES).join(','),
+      state,
+    });
+    return channel === 'ig' ? `https://www.instagram.com/oauth/authorize?${qs}` : `https://threads.net/oauth/authorize?${qs}`;
+  }
+
+  /** Meta 에서 돌아옴: 코드 → 짧은 토큰 → 60일 토큰 → 저장. 앱 주소(돌아갈 곳)를 돌려준다 */
+  async oauthCallback(channel: string, code: string | undefined, state: string | undefined, error?: string) {
+    const back = (q: string) => `${appUrl()}/settings/connections?${q}`;
+    if (channel !== 'ig' && channel !== 'th') return back('error=channel');
+    if (error || !code || !state) return back(`error=${encodeURIComponent(error ?? 'denied')}&ch=${channel}`);
+    let st: OauthState;
+    try {
+      st = this.jwt.verify<OauthState>(state);
+    } catch {
+      return back(`error=state&ch=${channel}`);
+    }
+    if (st.typ !== 'oauth' || st.ch !== channel) return back(`error=state&ch=${channel}`);
+    try {
+      const a = this.app(channel);
+      const o = channel === 'ig' ? await this.igToken(a, code) : await this.thToken(a, code);
+      const data = {
+        status: 'connected' as const,
+        account: `@${o.username}`,
+        oauthEnc: encryptJson(o),
+        error: null,
+        nextCollectAt: new Date(),
+      };
+      const c = await this.prisma.connection.upsert({
+        where: { storeId_channel: { storeId: st.storeId, channel } },
+        create: { storeId: st.storeId, channel, ...data },
+        update: data,
+      });
+      await this.audit.log({ actorId: st.uid, action: 'connection.oauth', target: 'Connection', targetId: c.id, diff: { channel, username: o.username } });
+      void this.sns.sync(c).catch(() => undefined);
+      return back(`ok=${channel}`);
+    } catch (e) {
+      return back(`error=${encodeURIComponent((e as Error).message.slice(0, 120))}&ch=${channel}`);
+    }
+  }
+
+  private async igToken(a: { id: string; secret: string; redirect: string }, code: string): Promise<MetaOauth> {
+    const short = await fetchJson<{ access_token: string; user_id: number | string }>('https://api.instagram.com/oauth/access_token', {
+      ...form({ client_id: a.id, client_secret: a.secret, grant_type: 'authorization_code', redirect_uri: a.redirect, code }),
+      label: '인스타',
+    });
+    const long = await fetchJson<{ access_token: string; expires_in?: number }>(
+      `https://graph.instagram.com/access_token?grant_type=ig_exchange_token&client_secret=${encodeURIComponent(a.secret)}&access_token=${encodeURIComponent(short.access_token)}`,
+      { label: '인스타' },
+    );
+    const me = await fetchJson<{ user_id?: string; id: string; username: string }>(
+      `https://graph.instagram.com/v21.0/me?fields=user_id,username&access_token=${encodeURIComponent(long.access_token)}`,
+      { label: '인스타' },
+    );
+    const now = Date.now();
+    return {
+      accessToken: long.access_token,
+      userId: String(me.user_id ?? me.id ?? short.user_id),
+      username: me.username,
+      savedAt: new Date(now).toISOString(),
+      ...(long.expires_in ? { expiresAt: new Date(now + long.expires_in * 1000).toISOString() } : {}),
+    };
+  }
+
+  private async thToken(a: { id: string; secret: string; redirect: string }, code: string): Promise<MetaOauth> {
+    const short = await fetchJson<{ access_token: string; user_id: number | string }>('https://graph.threads.net/oauth/access_token', {
+      ...form({ client_id: a.id, client_secret: a.secret, grant_type: 'authorization_code', redirect_uri: a.redirect, code }),
+      label: '스레드',
+    });
+    const long = await fetchJson<{ access_token: string; expires_in?: number }>(
+      `https://graph.threads.net/access_token?grant_type=th_exchange_token&client_secret=${encodeURIComponent(a.secret)}&access_token=${encodeURIComponent(short.access_token)}`,
+      { label: '스레드' },
+    );
+    const me = await fetchJson<{ id: string; username: string }>(
+      `https://graph.threads.net/v1.0/me?fields=id,username&access_token=${encodeURIComponent(long.access_token)}`,
+      { label: '스레드' },
+    );
+    const now = Date.now();
+    return {
+      accessToken: long.access_token,
+      userId: String(me.id ?? short.user_id),
+      username: me.username,
+      savedAt: new Date(now).toISOString(),
+      ...(long.expires_in ? { expiresAt: new Date(now + long.expires_in * 1000).toISOString() } : {}),
+    };
+  }
+}

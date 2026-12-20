@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 자리표시 브랜드 색. 실제 색으로 바꾼다 -->
+    <color name="brand">#4F46E5</color>
+    <color name="bg">#FFFFFF</color>
+    <color name="text_muted">#6B6B74</color>
+    <color name="icon_bg">#4F46E5</color>
+</resources>

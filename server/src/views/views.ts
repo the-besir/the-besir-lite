@@ -1,0 +1,160 @@
+import type {
+  Challenge,
+  ChannelKey,
+  Connection as ConnView,
+  InboxChannel,
+  InboxItem as ItemView,
+  Industry,
+  Post as PostView,
+  PostChannel,
+  PostTarget as TargetView,
+  Sentiment,
+  Store as StoreView,
+  ToneSettings,
+} from '@lite/shared';
+import { INDUSTRY_LABEL } from '@lite/shared';
+import type { Connection, InboxItem, Post, PostMedia, PostTarget, Store } from '@prisma/client';
+
+/** DB 행 → @lite/shared 응답 모양 */
+
+export const DEFAULT_TONE: ToneSettings = {
+  samples: [],
+  style: 'friendly',
+  emoji: true,
+  signature: '',
+  bannedWords: [],
+  autoReply: { enabled: false, minRating: 4, at: '21:00' },
+};
+
+const STYLES = ['friendly', 'polite', 'cheerful', 'calm'] as const;
+
+/** 저장된 말투 JSON → 빠진 칸은 기본값 */
+export function toneOf(v: unknown): ToneSettings {
+  const o = (v ?? {}) as Partial<ToneSettings>;
+  const ar = (o.autoReply ?? {}) as Partial<ToneSettings['autoReply']>;
+  const strs = (x: unknown, n: number) =>
+    (Array.isArray(x) ? x : []).map((s) => String(s).trim()).filter(Boolean).slice(0, n);
+  return {
+    samples: strs(o.samples, 5),
+    style: STYLES.includes(o.style as (typeof STYLES)[number]) ? o.style! : 'friendly',
+    emoji: o.emoji ?? true,
+    signature: typeof o.signature === 'string' ? o.signature.slice(0, 60) : '',
+    bannedWords: strs(o.bannedWords, 30),
+    autoReply: {
+      enabled: !!ar.enabled,
+      minRating: Math.min(5, Math.max(1, Number(ar.minRating) || 4)),
+      at: typeof ar.at === 'string' && /^\d{2}:\d{2}$/.test(ar.at) ? ar.at : '21:00',
+    },
+  };
+}
+
+export const isIndustry = (v: string): v is Industry => v in INDUSTRY_LABEL;
+
+export function toStore(s: Store): StoreView {
+  return {
+    id: s.id,
+    name: s.name,
+    industry: isIndustry(s.industry) ? s.industry : 'etc',
+    address: s.address,
+    placeId: s.placeId,
+    tone: toneOf(s.tone),
+    createdAt: s.createdAt.toISOString(),
+  };
+}
+
+export function toConnection(c: Connection): ConnView {
+  const ch = c.challenge as Challenge | null;
+  return {
+    id: c.id,
+    storeId: c.storeId,
+    channel: c.channel as ChannelKey,
+    status: c.status,
+    account: c.account,
+    lastSyncAt: c.lastSyncAt?.toISOString() ?? null,
+    error: c.error,
+    challenge:
+      c.status === 'challenge' && ch
+        ? { type: ch.type, image: ch.image ?? null, message: ch.message, expiresAt: ch.expiresAt }
+        : null,
+  };
+}
+
+/** 연결이 아직 없는 채널 */
+export function emptyConnection(storeId: string, channel: ChannelKey): ConnView {
+  return {
+    id: '',
+    storeId,
+    channel,
+    status: 'none',
+    account: null,
+    lastSyncAt: null,
+    error: null,
+    challenge: null,
+  };
+}
+
+const SENTS = ['pos', 'neg', 'mix', 'neu'];
+
+export function toItem(i: InboxItem): ItemView {
+  return {
+    id: i.id,
+    storeId: i.storeId,
+    channel: i.channel as InboxChannel,
+    kind: i.kind === 'comment' ? 'comment' : 'review',
+    author: i.author,
+    rating: i.rating,
+    body: i.body,
+    photos: i.photos,
+    tags: i.tags,
+    visitCount: i.visitCount,
+    writtenAt: i.writtenAt.toISOString(),
+    post:
+      i.kind === 'comment'
+        ? { caption: i.postCaption ?? '', thumb: i.postThumb, url: i.postUrl }
+        : null,
+    ai: {
+      sentiment: SENTS.includes(i.aiSentiment ?? '') ? (i.aiSentiment as Sentiment) : null,
+      topics: i.aiTopics,
+      note: i.aiNote,
+    },
+    drafts: i.drafts,
+    reply: {
+      status: i.replyStatus,
+      body: i.replyBody,
+      at: i.replyAt?.toISOString() ?? null,
+      error: i.replyError,
+      auto: i.replyAuto,
+    },
+    url: i.url,
+  };
+}
+
+export function toPost(p: Post & { media: PostMedia[]; targets: PostTarget[] }): PostView {
+  const st = p.stats as { likes?: number; comments?: number; reach?: number } | null;
+  return {
+    id: p.id,
+    storeId: p.storeId,
+    memo: p.memo,
+    caption: p.caption,
+    hashtags: p.hashtags,
+    media: [...p.media]
+      .sort((a, b) => a.order - b.order)
+      .map((m) => ({ url: m.url, kind: m.kind === 'video' ? 'video' : 'image' })),
+    channels: p.channels as PostChannel[],
+    scheduledAt: p.scheduledAt?.toISOString() ?? null,
+    status: p.status,
+    targets: p.targets.map(
+      (t): TargetView => ({
+        channel: t.channel as PostChannel,
+        caption: t.caption,
+        status: (['pending', 'done', 'failed', 'skipped'].includes(t.status)
+          ? t.status
+          : 'pending') as TargetView['status'],
+        url: t.url,
+        error: t.error,
+      }),
+    ),
+    stats: st ? { likes: st.likes ?? 0, comments: st.comments ?? 0, reach: st.reach ?? 0 } : null,
+    createdAt: p.createdAt.toISOString(),
+  };
+}

@@ -1,0 +1,128 @@
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { TRIAL_DAYS, TRIAL_PLAN } from '@lite/shared';
+import type { Role, User } from '@prisma/client';
+import { devAuth } from '../common/env';
+import { AccountService } from '../core/account.service';
+import { AuditService } from '../core/audit.service';
+import { ConnectionOps } from '../core/connection-ops.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { appleProfile, kakaoProfile, naverProfile, type SocialProfile } from './oauth-providers';
+import type { JwtPayload } from './auth.types';
+
+const ID_FIELD = { kakao: 'kakaoId', naver: 'naverId', apple: 'appleId' } as const;
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwt: JwtService,
+    private readonly account: AccountService,
+    private readonly audit: AuditService,
+    private readonly conns: ConnectionOps,
+  ) {}
+
+  private token(u: Pick<User, 'id' | 'role'>) {
+    const p: JwtPayload = { sub: u.id, role: u.role };
+    return this.jwt.sign(p);
+  }
+
+  /** 새 사장님: 프로 14일 체험 (카드 없이, 끝나면 무료) */
+  private async createOwner(
+    d: { name: string; email: string | null; role?: Role } & Partial<
+      Pick<User, 'avatarUrl' | 'phone' | 'kakaoId' | 'naverId' | 'appleId'>
+    >,
+  ) {
+    return this.prisma.user.create({
+      data: {
+        ...d,
+        role: d.role ?? 'OWNER',
+        subscription: {
+          create:
+            (d.role ?? 'OWNER') === 'OWNER'
+              ? {
+                  plan: TRIAL_PLAN,
+                  status: 'trialing',
+                  trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 86_400_000),
+                }
+              : { plan: 'free', status: 'free' },
+        },
+      },
+    });
+  }
+
+  async oauth(
+    provider: string,
+    code: string,
+    redirectUri: string,
+    state?: string,
+    apple?: { idToken?: string; user?: string },
+  ) {
+    if (provider !== 'apple' && !code) throw new BadRequestException('로그인 코드가 없어요.');
+    let p: SocialProfile;
+    if (provider === 'kakao') p = await kakaoProfile(code, redirectUri);
+    else if (provider === 'naver') p = await naverProfile(code, state);
+    else if (provider === 'apple')
+      p = await appleProfile({ code, idToken: apple?.idToken, user: apple?.user, redirectUri });
+    else throw new BadRequestException('지원하지 않는 로그인이에요.');
+    const field = ID_FIELD[p.provider];
+    let u = await this.prisma.user.findFirst({ where: { [field]: p.id } });
+    if (u?.deletedAt) throw new ForbiddenException('탈퇴한 계정이에요. 고객센터로 문의해 주세요.');
+    let isNew = false;
+    if (!u) {
+      u = await this.createOwner({
+        name: p.name ?? '사장님',
+        email: p.email,
+        avatarUrl: p.avatarUrl,
+        phone: p.phone,
+        [field]: p.id,
+      });
+      isNew = true;
+      await this.audit.log({
+        actorId: u.id,
+        action: 'user.signup',
+        target: 'User',
+        targetId: u.id,
+        diff: { provider },
+      });
+    }
+    return { token: this.token(u), me: await this.account.me(u.id), isNew };
+  }
+
+  /** 개발용 로그인 (AUTH_DEV=on) */
+  async devLogin(email: string, name?: string, role?: Role) {
+    if (!devAuth()) throw new ForbiddenException('개발용 로그인이 꺼져 있어요.');
+    let u = await this.prisma.user.findFirst({ where: { email, deletedAt: null } });
+    if (!u) u = await this.createOwner({ email, name: name ?? email.split('@')[0], role: role ?? 'OWNER' });
+    else if (role && u.role !== role) u = await this.prisma.user.update({ where: { id: u.id }, data: { role } });
+    return { token: this.token(u), me: await this.account.me(u.id) };
+  }
+
+  /** 탈퇴: 연결 · 비번 · 세션 삭제, 맥 프로필 삭제 작업, 구독 해지, 개인정보 지움 */
+  async deleteMe(userId: string) {
+    const stores = await this.prisma.store.findMany({ where: { ownerId: userId }, include: { connections: true } });
+    for (const s of stores) for (const c of s.connections) await this.conns.disconnect(c);
+    await this.prisma.store.updateMany({ where: { ownerId: userId }, data: { deletedAt: new Date() } });
+    await this.prisma.subscription.updateMany({
+      where: { userId },
+      data: { plan: 'free', status: 'canceled', canceledAt: new Date(), nextChargeAt: null },
+    });
+    await this.prisma.billingMethod.deleteMany({ where: { userId } });
+    await this.prisma.pushToken.deleteMany({ where: { userId } });
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        deletedAt: new Date(),
+        name: '탈퇴한 사용자',
+        email: null,
+        phone: null,
+        avatarUrl: null,
+        kakaoId: null,
+        naverId: null,
+        appleId: null,
+      },
+    });
+    await this.audit.log({ actorId: userId, action: 'user.delete', target: 'User', targetId: userId });
+    return { ok: true };
+  }
+}

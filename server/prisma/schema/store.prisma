@@ -1,0 +1,206 @@
+/// 매장. tone 은 @lite/shared ToneSettings, summary 는 AI 매장 요약 { praise, complaints, todo, updatedAt }
+model Store {
+  id        String    @id @default(uuid(7))
+  ownerId   String
+  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  industry  String    @default("etc")
+  address   String    @default("")
+  placeId   String?
+  tone      Json
+  summary   Json?
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  connections Connection[]
+  items       InboxItem[]
+  posts       Post[]
+  metrics     MetricDaily[]
+  reports     Report[]
+
+  @@index([ownerId])
+}
+
+enum ConnStatus {
+  none
+  connecting
+  challenge
+  connected
+  needs_login
+  error
+}
+
+/// 사장님 외부 계정 (채널마다 하나). 비번 · 토큰 · 세션은 DATA_ENCRYPTION_KEY 로 암호화
+model Connection {
+  id              String     @id @default(uuid(7))
+  storeId         String
+  store           Store      @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  channel         String
+  status          ConnStatus @default(none)
+  /// 화면용 가린 아이디 또는 @handle
+  account         String?
+  usernameEnc     String?
+  passwordEnc     String?
+  /// OAuth { accessToken, userId, username, savedAt, refreshedAt, expiresAt } JSON 을 통째로 암호화
+  oauthEnc        String?
+  /// Playwright storageState (암호화)
+  sessionEnc      String?
+  /// 세션을 올린 맥 (다른 맥이 맡게 되면 lease 때 세션을 붙여 준다)
+  sessionWorkerId String?
+  /// 담당 맥 (8.2 고정 배정)
+  workerId        String?
+  worker          Worker?    @relation(fields: [workerId], references: [id], onDelete: SetNull)
+  /// 추가 인증 { type, image, message, expiresAt }
+  challenge       Json?
+  error           String?
+  lastSyncAt      DateTime?
+  /// 다음 수집 시각 (요금제 collectEveryMin)
+  nextCollectAt   DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@unique([storeId, channel])
+  @@index([workerId])
+  @@index([status, nextCollectAt])
+}
+
+enum ReplyStatus {
+  none
+  drafting
+  ready
+  queued
+  posted
+  failed
+}
+
+/// 리뷰 · 댓글 (채널 상관없이 한 표). 초안 3개는 drafts
+model InboxItem {
+  id           String      @id @default(uuid(7))
+  storeId      String
+  store        Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  channel      String
+  kind         String      @default("review")
+  externalId   String
+  author       String?
+  rating       Int?
+  body         String
+  photos       String[]  @default([])
+  tags         String[]  @default([])
+  visitCount   Int?
+  writtenAt    DateTime
+  url          String?
+  /// 댓글이면 원 게시물
+  postExternalId String?
+  postCaption  String?
+  postThumb    String?
+  postUrl      String?
+  aiSentiment  String?
+  aiTopics     String[]  @default([])
+  aiNote       String?
+  labeledAt    DateTime?
+  drafts       String[]  @default([])
+  draftedAt    DateTime?
+  replyStatus  ReplyStatus @default(none)
+  replyBody    String?
+  replyAt      DateTime?
+  replyError   String?
+  replyAuto    Boolean     @default(false)
+  /// 외부에 올라간 답글 id (ig · th)
+  replyExternalId String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([storeId, channel, externalId])
+  @@index([storeId, replyStatus, writtenAt])
+  @@index([storeId, writtenAt])
+}
+
+enum PostStatus {
+  draft
+  scheduled
+  publishing
+  done
+  partial
+  failed
+  canceled
+}
+
+model Post {
+  id          String     @id @default(uuid(7))
+  storeId     String
+  store       Store      @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  memo        String     @default("")
+  caption     String     @default("")
+  hashtags    String[]  @default([])
+  /// PostChannel: ig · reel · story · th
+  channels    String[]  @default([])
+  scheduledAt DateTime?
+  status      PostStatus @default(draft)
+  stats       Json?
+  publishedAt DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  media   PostMedia[]
+  targets PostTarget[]
+
+  @@index([storeId, createdAt])
+  @@index([status, scheduledAt])
+}
+
+model PostMedia {
+  id     String @id @default(uuid(7))
+  postId String
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  url    String
+  kind   String @default("image")
+  order  Int    @default(0)
+
+  @@index([postId])
+}
+
+model PostTarget {
+  id         String    @id @default(uuid(7))
+  postId     String
+  post       Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  channel    String
+  caption    String
+  status     String    @default("pending")
+  url        String?
+  externalId String?
+  error      String?
+  doneAt     DateTime?
+
+  @@unique([postId, channel])
+}
+
+/// 일별 지표 (채널마다). 숫자를 못 읽으면 null 로 둔다
+model MetricDaily {
+  id             String   @id @default(uuid(7))
+  storeId        String
+  store          Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  channel        String
+  date           DateTime @db.Date
+  visitorReviews Int?
+  blogReviews    Int?
+  rating         Float?
+  followers      Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([storeId, channel, date])
+}
+
+/// 주간 리포트 (week = 그 주 월요일 YYYY-MM-DD)
+model Report {
+  id        String   @id @default(uuid(7))
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  week      String
+  title     String
+  body      Json
+  createdAt DateTime @default(now())
+
+  @@unique([storeId, week])
+}

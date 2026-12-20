@@ -1,0 +1,58 @@
+import { Module } from '@nestjs/common';
+import { AdminController } from './admin/admin.controller';
+import { AdminService } from './admin/admin.service';
+import { AiHandlers } from './ai/ai-handlers';
+import { AiRunner } from './ai/ai-runner';
+import { BillingController } from './billing/billing.controller';
+import { BillingService } from './billing/billing.service';
+import { TossClient } from './billing/toss.client';
+import { CollectorController } from './collector/collector.controller';
+import { CollectorService } from './collector/collector.service';
+import { WorkerGuard } from './collector/worker.guard';
+import { ConnectionsController } from './connections/connections.controller';
+import { ConnectionsService } from './connections/connections.service';
+import { FilesController } from './files/files.controller';
+import { HealthController } from './health/health.controller';
+import { InboxController } from './inbox/inbox.controller';
+import { InboxService } from './inbox/inbox.service';
+import { NotificationsController } from './notifications/notifications.controller';
+import { PostsController } from './posts/posts.controller';
+import { PostsService } from './posts/posts.service';
+import { LiteRoutines } from './routines/lite-routines';
+import { RoutinesService } from './routines/routines.service';
+import { HomeService } from './stores/home.service';
+import { StoresController } from './stores/stores.controller';
+import { StoresService } from './stores/stores.service';
+
+/** 화면 · 맥미니 · 운영자 API 와 루틴 */
+@Module({
+  controllers: [
+    HealthController,
+    StoresController,
+    InboxController,
+    PostsController,
+    FilesController,
+    ConnectionsController,
+    BillingController,
+    NotificationsController,
+    CollectorController,
+    AdminController,
+  ],
+  providers: [
+    StoresService,
+    HomeService,
+    InboxService,
+    PostsService,
+    ConnectionsService,
+    BillingService,
+    TossClient,
+    CollectorService,
+    WorkerGuard,
+    AdminService,
+    AiHandlers,
+    AiRunner,
+    RoutinesService,
+    LiteRoutines,
+  ],
+})
+export class FeaturesModule {}

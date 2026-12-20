@@ -1,0 +1,14 @@
+packages:
+  - server
+  - app
+  - admin
+  - packages/*
+
+onlyBuiltDependencies:
+  - '@prisma/client'
+  - '@prisma/engines'
+  - prisma
+  - sharp
+  - esbuild
+  - '@nestjs/core'
+  - '@tailwindcss/oxide'

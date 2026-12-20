@@ -1,0 +1,10 @@
+// 스키마는 영역별 파일로 나눈다: account(사장님 · 구독), store(매장 · 연결 · 수신함 · 게시물), ops(작업장 · 작업 · 기록).
+// 설계 근거는 docs/PLAN.md 11장.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}

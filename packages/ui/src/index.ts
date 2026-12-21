@@ -2,6 +2,7 @@ export * from './primitives';
 export * from './overlay';
 export * from './channel';
 export * from './charts';
+export * from './brand';
 
 export const SENTIMENT_COLOR = {
   pos: 'var(--c-viz-pos)',

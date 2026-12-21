@@ -1,14 +1,11 @@
-export function Logo({ size = 28 }: { size?: number }) {
+import { BrandLogo } from '@lite/ui';
+
+/** 더비서 로고 + "라이트". size 는 로고 높이(px). */
+export function Logo({ size = 26 }: { size?: number }) {
   return (
-    <span className="inline-flex items-center gap-2">
-      <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-        <rect width="32" height="32" rx="9" fill="var(--c-brand)" />
-        <path d="M9 10.5h9.5a5.5 5.5 0 0 1 0 11H9z" fill="#fff" opacity="0.95" />
-        <circle cx="21.5" cy="16" r="2.2" fill="var(--c-brand)" />
-      </svg>
-      <span className="text-[17px] font-extrabold tracking-tight">
-        더비서 <span className="text-brand">라이트</span>
-      </span>
+    <span className="inline-flex items-center gap-2 text-ink">
+      <BrandLogo height={size} />
+      <span className="rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] font-bold text-brand-ink">라이트</span>
     </span>
   );
 }

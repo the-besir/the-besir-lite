@@ -1,7 +1,7 @@
 'use client';
 
 import { TRIAL_DAYS } from '@lite/shared';
-import { Button, Input } from '@lite/ui';
+import { Button, Input, BrandLogo } from '@lite/ui';
 import { MessageSquareHeart, Sparkles, Wand2 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
@@ -52,8 +52,9 @@ function Login() {
         <div className="absolute -top-32 -right-32 size-[520px] rounded-full bg-brand/40 blur-[120px]" />
         <div className="absolute bottom-0 left-0 size-[380px] rounded-full bg-[#8b5cf6]/30 blur-[100px]" />
         <div className="relative">
-          <span className="inline-flex items-center gap-2 text-white [&_span]:text-white">
-            <Logo />
+          <span className="inline-flex items-center gap-2 text-white">
+            <BrandLogo height={28} />
+            <span className="rounded-md bg-white/15 px-1.5 py-0.5 text-[11px] font-bold">라이트</span>
           </span>
         </div>
         <div className="relative mt-auto max-w-lg">
@@ -74,7 +75,7 @@ function Login() {
       <div className="pt-safe pb-safe flex w-full flex-col px-6 lg:w-[480px] lg:justify-center lg:px-12">
         <div className="flex flex-1 flex-col justify-center lg:flex-none">
           <div className="lg:hidden">
-            <Logo size={36} />
+            <Logo size={32} />
           </div>
           <h1 className="mt-8 text-[28px] leading-tight font-extrabold tracking-tight lg:mt-0">
             {TRIAL_DAYS}일 동안

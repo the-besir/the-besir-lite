@@ -8,5 +8,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!login|auth|api|_next|favicon|icon|apple-touch-icon|manifest).*)'],
+  matcher: ['/((?!login|auth|api|_next|favicon|icon|apple-touch-icon|apple-icon|manifest).*)'],
 };

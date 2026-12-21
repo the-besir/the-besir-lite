@@ -71,7 +71,7 @@ function Onboarding() {
             <ChevronLeft className="size-6" />
           </button>
         ) : (
-          <Logo size={26} />
+          <Logo size={24} />
         )}
         <div className="ml-auto flex gap-1.5">
           {STEPS.map((s, i) => (

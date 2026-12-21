@@ -77,6 +77,24 @@ export class ConnectionsController {
     res.redirect(302, url);
   }
 
+  /**
+   * Meta 앱 설정에 넣는 주소 (POST, form: signed_request).
+   * 연결 해제: ${API_URL}/api/v1/oauth/<ig|th>/deauthorize · 데이터 삭제: ${API_URL}/api/v1/oauth/<ig|th>/deletion
+   */
+  @Post('oauth/:channel/deauthorize')
+  @Public()
+  @HttpCode(200)
+  deauthorize(@Param('channel') ch: string, @Body('signed_request') signed?: string) {
+    return this.svc.metaCallback(ch, 'deauthorize', signed);
+  }
+
+  @Post('oauth/:channel/deletion')
+  @Public()
+  @HttpCode(200)
+  deletion(@Param('channel') ch: string, @Body('signed_request') signed?: string) {
+    return this.svc.metaCallback(ch, 'deletion', signed);
+  }
+
   @Get('oauth/:channel/callback')
   @Public()
   async callback(

@@ -11,6 +11,8 @@ export const TH_API = 'https://graph.threads.net/v1.0';
 export interface MetaOauth {
   accessToken: string;
   userId: string;
+  /** 앱 범위 사용자 번호 (Meta 연결 해제 · 데이터 삭제 알림의 user_id 와 맞춘다) */
+  appUserId?: string;
   username: string;
   savedAt: string;
   refreshedAt?: string;

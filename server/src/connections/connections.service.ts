@@ -5,7 +5,7 @@ import { Prisma } from '@prisma/client';
 import type { AuthUser } from '../auth/auth.types';
 import { StoreAccess } from '../auth/store-access';
 import { allowsChannel, channelBlockedReason } from '../billing/limits';
-import { encryptField, encryptJson } from '../common/crypto';
+import { decryptJson, encryptField, encryptJson, randomToken } from '../common/crypto';
 import { apiUrl, appUrl, env, litePhase } from '../common/env';
 import { fetchJson, form } from '../common/http';
 import { AccountService } from '../core/account.service';
@@ -14,6 +14,7 @@ import { ConnectionOps } from '../core/connection-ops.service';
 import { JobsService } from '../jobs/jobs.service';
 import { kindFor } from '../jobs/kinds';
 import type { MetaOauth } from '../meta/meta.client';
+import { parseSignedRequest } from './meta-callbacks';
 import { SnsService } from '../meta/sns.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { emptyConnection, toConnection } from '../views/views';
@@ -183,6 +184,30 @@ export class ConnectionsService {
     }
   }
 
+  /**
+   * Meta 가 알려 줌: 사용자가 인스타 · 스레드 설정에서 우리 앱을 지웠거나(deauthorize) 데이터 삭제를 요청함(deletion).
+   * 그 계정의 연결을 끊고 토큰을 지운다. 수집한 댓글 · 게시물 기록은 매장 것이라 남기고, deletion 이면 그 채널 수신함도 지운다
+   */
+  async metaCallback(channel: string, kind: 'deauthorize' | 'deletion', signed: string | undefined) {
+    if (channel !== 'ig' && channel !== 'th') throw new BadRequestException('모르는 채널이에요.');
+    const a = this.app(channel);
+    const req = parseSignedRequest(signed, a.secret);
+    if (!req) throw new BadRequestException('signed_request 가 맞지 않아요.');
+    const conns = await this.prisma.connection.findMany({ where: { channel, oauthEnc: { not: null } } });
+    const hit = conns.filter((c) => {
+      const o = decryptJson<MetaOauth>(c.oauthEnc);
+      return !!o && (o.appUserId === req.user_id || o.userId === req.user_id);
+    });
+    for (const c of hit) {
+      await this.ops.disconnect(c);
+      if (kind === 'deletion') await this.prisma.inboxItem.deleteMany({ where: { storeId: c.storeId, channel } });
+      await this.audit.log({ actorId: null, action: `connection.meta-${kind}`, target: 'Connection', targetId: c.id, diff: { channel, metaUser: req.user_id } });
+    }
+    if (kind === 'deauthorize') return { ok: true, matched: hit.length };
+    const code = `del_${randomToken(9)}`;
+    return { url: `${appUrl()}/privacy?deletion=${code}`, confirmation_code: code };
+  }
+
   private async igToken(a: { id: string; secret: string; redirect: string }, code: string): Promise<MetaOauth> {
     const short = await fetchJson<{ access_token: string; user_id: number | string }>('https://api.instagram.com/oauth/access_token', {
       ...form({ client_id: a.id, client_secret: a.secret, grant_type: 'authorization_code', redirect_uri: a.redirect, code }),
@@ -200,6 +225,7 @@ export class ConnectionsService {
     return {
       accessToken: long.access_token,
       userId: String(me.user_id ?? me.id ?? short.user_id),
+      appUserId: String(me.id ?? short.user_id),
       username: me.username,
       savedAt: new Date(now).toISOString(),
       ...(long.expires_in ? { expiresAt: new Date(now + long.expires_in * 1000).toISOString() } : {}),
@@ -223,6 +249,7 @@ export class ConnectionsService {
     return {
       accessToken: long.access_token,
       userId: String(me.id ?? short.user_id),
+      appUserId: String(short.user_id ?? me.id),
       username: me.username,
       savedAt: new Date(now).toISOString(),
       ...(long.expires_in ? { expiresAt: new Date(now + long.expires_in * 1000).toISOString() } : {}),

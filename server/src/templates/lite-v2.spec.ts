@@ -37,6 +37,14 @@ describe('가입 정보 맞추기', () => {
     expect(profileComplete({ ...base, name: '사장님' })).toBe(false);
     expect(profileComplete({ ...base, role: 'OPERATOR', phone: null })).toBe(true);
   });
+  it('카카오로만 가입: 비즈 앱 전 닉네임만, KAKAO_FULL_PROFILE=on 이면 4개 모두', () => {
+    const kakao = { role: 'OWNER', name: 'qppk', gender: null, ageRange: null, phone: null, kakaoId: '1', naverId: null, appleId: null };
+    expect(profileComplete(kakao, false)).toBe(true);
+    expect(profileComplete({ ...kakao, name: '사장님' }, false)).toBe(false);
+    expect(profileComplete(kakao, true)).toBe(false);
+    // 네이버도 같이 연결된 계정은 네이버 기준 (4개 필수)
+    expect(profileComplete({ ...kakao, naverId: '2' }, false)).toBe(false);
+  });
 });
 
 describe('네이버 매장 목록', () => {

@@ -98,8 +98,18 @@ export class AccountService {
   }
 }
 
-/** 운영자는 가입 정보가 없어도 된다 */
-export function profileComplete(u: { role: string; name: string; gender: string | null; ageRange: string | null; phone: string | null }) {
+/**
+ * 가입 정보가 다 찼는지. 운영자는 없어도 된다.
+ * 카카오로만 가입한 사장님은 비즈 앱 전환(사업자등록) 전이라 카카오가 닉네임만 주므로 이름만 본다.
+ * 비즈 앱 · 카카오싱크가 되면 KAKAO_FULL_PROFILE=on 으로 네이버와 같이 4개 모두 필수 (다음 로그인 때 카카오가 빈 값을 채운다)
+ */
+export function profileComplete(
+  u: { role: string; name: string; gender: string | null; ageRange: string | null; phone: string | null; kakaoId?: string | null; naverId?: string | null; appleId?: string | null },
+  kakaoFull = process.env.KAKAO_FULL_PROFILE === 'on',
+) {
   if (u.role !== 'OWNER') return true;
-  return !!(u.name?.trim() && u.name !== '사장님' && u.gender && u.ageRange && u.phone);
+  const named = !!(u.name?.trim() && u.name !== '사장님');
+  const kakaoOnly = !!u.kakaoId && !u.naverId && !u.appleId;
+  if (kakaoOnly && !kakaoFull) return named;
+  return !!(named && u.gender && u.ageRange && u.phone);
 }

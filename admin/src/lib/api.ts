@@ -1,8 +1,7 @@
 'use client';
 
-/** 운영자 콘솔 API (docs/API.md '운영자'). NEXT_PUBLIC_API_MODE=server 가 아니면 데모 데이터 */
+/** 운영자 콘솔 API (docs/API.md '운영자') */
 import type { AdminConnection, AdminOwner, AdminSummary, AiUsageRow, Connection, JobRow, Payment, PlanKey, PostTemplate, Store, SubscriptionStatus, ToneTemplate, Worker } from '@lite/shared';
-import { demo } from './demo';
 
 export interface OwnerDetail {
   owner: AdminOwner;
@@ -86,5 +85,4 @@ const server: AdminApi = {
   upload: (file) => sendFile('/files', file),
 };
 
-export const isDemo = process.env.NEXT_PUBLIC_API_MODE !== 'server';
-export const api: AdminApi = isDemo ? demo : server;
+export const api: AdminApi = server;

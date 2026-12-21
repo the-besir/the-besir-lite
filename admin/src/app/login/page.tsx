@@ -1,10 +1,9 @@
 'use client';
 
 import { Button, Card, Input } from '@lite/ui';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { Logo } from '@/components/logo';
-import { isDemo } from '@/lib/api';
 
 const ERR: Record<string, string> = {
   role: '운영자로 등록되지 않은 계정이에요. 관리자에게 등록을 요청해 주세요.',
@@ -39,7 +38,6 @@ function GoogleMark() {
 
 function Login() {
   const err = useSearchParams().get('error');
-  const router = useRouter();
   return (
     <div className="grid min-h-dvh place-items-center bg-canvas px-4">
       <Card className="w-full max-w-sm p-7">
@@ -47,12 +45,7 @@ function Login() {
         <h1 className="mt-6 text-xl font-bold">운영자 로그인</h1>
         <p className="mt-1 text-sm text-ink-3">등록된 운영자 구글 계정으로 들어와요. 여러 기기에서 동시에 써도 돼요.</p>
         {err && <p className="mt-4 rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad">{ERR[err] ?? '로그인하지 못했어요.'}</p>}
-        {isDemo ? (
-          <Button block size="lg" className="mt-6" onClick={() => router.push('/')}>
-            데모로 들어가기
-          </Button>
-        ) : (
-          <>
+        <>
             <a
               href="/auth/google"
               className="mt-6 flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-line-strong bg-card text-[15px] font-semibold text-ink transition hover:bg-hover"
@@ -70,8 +63,7 @@ function Login() {
                 </form>
               </details>
             )}
-          </>
-        )}
+        </>
       </Card>
     </div>
   );

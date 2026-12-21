@@ -3,10 +3,9 @@
 import { TRIAL_DAYS } from '@lite/shared';
 import { Button, Input, BrandLogo } from '@lite/ui';
 import { MessageSquareHeart, Sparkles, Wand2 } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { Logo } from '@/components/logo';
-import { isDemo } from '@/lib/api';
 
 const ERR: Record<string, string> = {
   cancel: '로그인을 취소했어요.',
@@ -22,6 +21,9 @@ function redirectUri(p: string) {
 }
 
 /** 카카오 · 네이버는 서버 쪽 시작 주소(state 쿠키), 애플은 아이폰 앱에서만 */
+/** 개발용 로그인은 로컬에서만 (서버도 AUTH_DEV=on 이어야 동작) */
+const DEV = process.env.NODE_ENV !== 'production';
+
 function go(p: 'kakao' | 'naver' | 'apple') {
   if (p === 'kakao') location.href = '/auth/kakao';
   if (p === 'naver') location.href = '/auth/naver';
@@ -46,7 +48,6 @@ export default function LoginPage() {
 
 function Login() {
   const sp = useSearchParams();
-  const router = useRouter();
   const err = sp.get('error');
   const [devOpen, setDevOpen] = useState(false);
   const iosApp = useIosApp();
@@ -93,12 +94,7 @@ function Login() {
           {err && <p className="mt-5 rounded-xl bg-bad-soft px-4 py-3 text-sm text-bad">{ERR[err] ?? '로그인하지 못했어요.'}</p>}
 
           <div className="mt-8 flex flex-col gap-2.5">
-            {isDemo ? (
-              <Button size="lg" block onClick={() => router.push('/')}>
-                데모로 둘러보기
-              </Button>
-            ) : (
-              <>
+            <>
                 <button onClick={() => go('kakao')} className="flex h-[52px] items-center justify-center gap-2 rounded-xl bg-[#FEE500] text-[15px] font-bold text-[#191600] active:scale-[0.98]">
                   <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path fill="#191600" d="M12 3C6.48 3 2 6.58 2 11c0 2.83 1.84 5.31 4.6 6.73l-.96 3.53c-.08.31.27.55.53.37l4.2-2.8c.53.06 1.07.1 1.63.1 5.52 0 10-3.58 10-8S17.52 3 12 3z" /></svg>
                   카카오로 시작하기
@@ -113,10 +109,12 @@ function Login() {
                   Apple로 계속하기
                 </button>
                 )}
-                <button onClick={() => setDevOpen((v) => !v)} className="mt-2 text-xs text-ink-3">
-                  개발용 로그인
-                </button>
-                {devOpen && (
+                {DEV && (
+                  <button onClick={() => setDevOpen((v) => !v)} className="mt-2 text-xs text-ink-3">
+                    개발용 로그인
+                  </button>
+                )}
+                {DEV && devOpen && (
                   <form method="post" action="/auth/dev" className="flex gap-2">
                     <Input name="email" type="email" required placeholder="email" className="h-10 text-sm" />
                     <Button size="md" type="submit">
@@ -124,12 +122,13 @@ function Login() {
                     </Button>
                   </form>
                 )}
-              </>
-            )}
+            </>
           </div>
         </div>
         <p className="py-6 text-center text-xs leading-relaxed text-ink-3">
           시작하면 <a href="/terms" className="underline">이용약관</a>과 <a href="/privacy" className="underline">개인정보 처리방침</a>에 동의하게 돼요.
+          <br />
+          <a href="/refund" className="underline">환불 정책</a> · <a href="/third-party" className="underline">개인정보 제3자 제공</a>
         </p>
       </div>
     </div>

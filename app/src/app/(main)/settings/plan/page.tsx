@@ -5,7 +5,7 @@ import { Badge, Button, Card, Meter, Segmented, Sheet, cn, useToast } from '@lit
 import { Check, CreditCard, Minus } from 'lucide-react';
 import { useState } from 'react';
 import { PageHeader } from '@/components/shell';
-import { api, isDemo } from '@/lib/api';
+import { api } from '@/lib/api';
 import { addPaymentMethod, brandpayEnabled } from '@/lib/brandpay';
 import { useApp } from '@/lib/app-context';
 import { invalidate, useQuery } from '@/lib/query';
@@ -38,7 +38,7 @@ export default function PlanPage() {
     setBusy(true);
     try {
       // 유료로 바꾸는데 등록된 카드가 없으면 먼저 토스 브랜드페이로 등록
-      if (plan !== 'free' && !sub?.card && !isDemo && brandpayEnabled() && me) {
+      if (plan !== 'free' && !sub?.card && brandpayEnabled() && me) {
         await addPaymentMethod(me.id);
         const fresh = await api.subscription();
         if (!fresh.card) throw new Error('카드 등록이 끝나지 않았어요. 다시 시도해 주세요');

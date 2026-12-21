@@ -9,7 +9,7 @@ import { BarChart3, Bell, Check, ChevronDown, Home, LogOut, MessageCircle, Messa
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import { api, isDemo } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { useQuery } from '@/lib/query';
 import { Logo } from './logo';
@@ -43,18 +43,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh lg:pl-[248px]">
       <Sidebar onStore={() => setStoreSheet(true)} />
       <MobileHeader onStore={() => setStoreSheet(true)} />
-      {isDemo && <DemoRibbon />}
       <main className="mx-auto w-full max-w-[1200px] px-4 pt-2 pb-[calc(96px+var(--lite-safe-bottom,env(safe-area-inset-bottom)))] lg:px-8 lg:pt-8 lg:pb-12">{children}</main>
       <TabBar />
       <StoreSheet open={storeSheet} onClose={() => setStoreSheet(false)} />
-    </div>
-  );
-}
-
-function DemoRibbon() {
-  return (
-    <div className="mx-4 mt-1 rounded-xl bg-brand-soft px-3 py-2 text-center text-xs font-medium text-brand-ink lg:mx-8 lg:mt-4">
-      데모 화면이에요. 데이터는 예시이고 새로고침하면 처음으로 돌아가요.
     </div>
   );
 }

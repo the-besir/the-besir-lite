@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * 사장님 앱 API. NEXT_PUBLIC_API_MODE=server 면 /api/* (BFF → server), 아니면 데모 데이터.
+ * 사장님 앱 API. /api/* (BFF → server).
  * 경로는 docs/API.md.
  */
 import type {
@@ -27,7 +27,6 @@ import type {
   Subscription,
   ToneTemplate,
 } from '@lite/shared';
-import { demoApi } from './demo';
 
 export interface PlaceHit {
   placeId: string;
@@ -166,9 +165,8 @@ const serverApi: Api = {
   },
 };
 
-export const isDemo = process.env.NEXT_PUBLIC_API_MODE !== 'server';
 
-export const api: Api = isDemo ? demoApi : serverApi;
+export const api: Api = serverApi;
 
 /** 사람이 기다리는 AI 작업: 2초마다 확인, 55초까지 */
 export async function waitJob<T>(first: AiJobState<T>, onTick?: (s: AiJobState<T>) => void, maxMs = 55_000): Promise<AiJobState<T>> {

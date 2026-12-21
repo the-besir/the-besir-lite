@@ -6,7 +6,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Activity, Bot, Cable, CreditCard, LayoutDashboard, LayoutTemplate, LogOut, Menu, Server, Users, X } from 'lucide-react';
 import { cn } from '@lite/ui';
 import { Logo } from './logo';
-import { isDemo } from '@/lib/api';
 
 const NAV = [
   { href: '/', label: '대시보드', icon: LayoutDashboard },
@@ -46,7 +45,7 @@ function Nav({ onNavigate }: { onNavigate?: () => void }) {
 function Foot() {
   return (
     <div className="flex items-center justify-between border-t border-line px-2 pt-3 text-sm">
-      <span className="text-ink-3">{isDemo ? '데모 데이터' : '운영 서버'}</span>
+      <span className="text-ink-3">운영 서버</span>
       <a href="/auth/logout" className="flex items-center gap-1.5 text-ink-2 hover:text-ink">
         <LogOut className="size-4" /> 나가기
       </a>
@@ -103,9 +102,6 @@ export function Shell({ children }: { children: ReactNode }) {
       )}
 
       <main className="lg:pl-[232px]">
-        {isDemo && (
-          <div className="mx-4 mt-3 rounded-xl bg-brand-soft px-3 py-2 text-center text-xs text-brand-ink lg:mx-8">데모 데이터예요. 서버에 붙이려면 NEXT_PUBLIC_API_MODE=server</div>
-        )}
         <div className="pb-safe mx-auto max-w-[1280px] px-4 py-5 lg:px-8 lg:py-7">{children}</div>
       </main>
     </div>

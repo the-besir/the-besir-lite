@@ -3,12 +3,10 @@
 /** 앱 셸 이벤트: 푸시 토큰 → 서버 등록, 알림 누름 → 앱 안 이동, 앱 복귀 → 새로 읽기 */
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { isDemo } from '@/lib/api';
 import type { PushDetail } from '@/lib/bridge';
 import { invalidate } from '@/lib/query';
 
 async function register(d: PushDetail) {
-  if (isDemo) return;
   await fetch('/api/push/token', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

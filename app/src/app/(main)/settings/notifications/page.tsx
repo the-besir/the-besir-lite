@@ -5,7 +5,6 @@ import { BellRing } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { SettingsGroup, SettingsRow } from '@/components/settings-ui';
 import { PageHeader } from '@/components/shell';
-import { isDemo } from '@/lib/api';
 import { useBridge } from '@/lib/bridge';
 
 type Prefs = { badReview: boolean; newReview: boolean; dailyDigest: boolean; weeklyReport: boolean; challenge: boolean };
@@ -26,7 +25,6 @@ export default function NotificationsPage() {
   const [pushOk, setPushOk] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (isDemo) return;
     fetch('/api/notifications/settings')
       .then((r) => (r.ok ? r.json() : null))
       .then((v: Prefs | null) => v && setP({ ...DEFAULT, ...v }))
@@ -36,7 +34,7 @@ export default function NotificationsPage() {
   async function update(k: keyof Prefs, v: boolean) {
     const next = { ...p, [k]: v };
     setP(next);
-    if (!isDemo) await fetch('/api/notifications/settings', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) }).catch(() => toast('저장하지 못했어요', { tone: 'bad' }));
+    await fetch('/api/notifications/settings', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) }).catch(() => toast('저장하지 못했어요', { tone: 'bad' }));
   }
 
   return (

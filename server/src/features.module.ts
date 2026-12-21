@@ -8,6 +8,7 @@ import { BillingService } from './billing/billing.service';
 import { TossClient } from './billing/toss.client';
 import { CollectorController } from './collector/collector.controller';
 import { CollectorService } from './collector/collector.service';
+import { FixedWorkers } from './collector/fixed-workers';
 import { WorkerGuard } from './collector/worker.guard';
 import { ConnectionsController } from './connections/connections.controller';
 import { ConnectionsService } from './connections/connections.service';
@@ -55,6 +56,7 @@ import { TemplatesService } from './templates/templates.service';
     BillingService,
     TossClient,
     CollectorService,
+    FixedWorkers,
     WorkerGuard,
     AdminService,
     AiHandlers,

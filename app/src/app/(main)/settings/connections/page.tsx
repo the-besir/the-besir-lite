@@ -54,6 +54,9 @@ export default function ConnectionsPage() {
     if (!ok && !err) return;
     const name = ch && CHANNELS[ch] ? CHANNELS[ch].label : '계정';
     if (ok) toast(`${name} 연결했어요`, { tone: 'ok' });
+    // 서버가 알려 준 이유(토큰 교환 · 계정 찾기 실패 등)는 같이 보여 준다. 취소 · 만료처럼 뻔한 것은 빼고
+    else if (err && !['denied', 'state', 'channel', 'access_denied'].includes(err))
+      toast(`${name} 연결하지 못했어요: ${err}`, { tone: 'bad' });
     else toast(`${name} 연결하지 못했어요. 다시 시도해 주세요`, { tone: 'bad' });
     history.replaceState(null, '', location.pathname);
     invalidate('conns:');

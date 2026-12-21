@@ -9,14 +9,15 @@ import { serverBase, setToken } from '@/lib/bff';
 async function finish(req: NextRequest, provider: string, code: string | null, state: string | null, extra: { idToken?: string; user?: string } = {}) {
   const back = (q: string) => NextResponse.redirect(new URL(`/login?error=${q}`, req.url), 303);
   if (!code && !extra.idToken) return back('cancel');
-  if (provider === 'naver' && state !== req.cookies.get('lite_oauth_state')?.value) return back('state');
+  // 카카오 · 네이버는 시작할 때 둔 state 와 맞아야 한다 (로그인 위조 방지)
+  if ((provider === 'kakao' || provider === 'naver') && (!state || state !== req.cookies.get('lite_oauth_state')?.value)) return back('state');
   const redirectUri = `${process.env.NEXT_PUBLIC_APP_URL ?? req.nextUrl.origin}/auth/callback/${provider}`;
   const r = await fetch(`${serverBase()}/api/v1/auth/oauth/${provider}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ code: code ?? undefined, redirectUri, state, ...extra }),
   }).catch(() => null);
-  if (!r?.ok) return back('server');
+  if (!r?.ok) return back(r?.status === 503 ? 'setup' : r?.status === 403 ? 'blocked' : 'server');
   const j = (await r.json()) as { token: string; isNew: boolean };
   const res = NextResponse.redirect(new URL(j.isNew ? '/onboarding' : '/', req.url), 303);
   setToken(res, 'lite_token', j.token);

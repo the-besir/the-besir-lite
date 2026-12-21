@@ -7,7 +7,7 @@ import { AccountService } from '../core/account.service';
 import { AuditService } from '../core/audit.service';
 import { ConnectionOps } from '../core/connection-ops.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { appleProfile, kakaoProfile, naverProfile, type SocialProfile } from './oauth-providers';
+import { appleProfile, kakaoProfile, kakaoUnlink, naverProfile, type SocialProfile } from './oauth-providers';
 import type { JwtPayload } from './auth.types';
 import { googleProfile, operatorAllowed, type GoogleProfile } from './google-login';
 
@@ -139,6 +139,9 @@ export class AuthService {
       where: { userId },
       data: { plan: 'free', status: 'canceled', canceledAt: new Date(), nextChargeAt: null },
     });
+    // 카카오 앱 연결 끊기 (개인정보를 지우기 전에 카카오 회원번호를 읽어 둔다)
+    const before = await this.prisma.user.findUnique({ where: { id: userId }, select: { kakaoId: true } });
+    const kakao = before?.kakaoId ? await kakaoUnlink(before.kakaoId) : null;
     await this.prisma.billingMethod.deleteMany({ where: { userId } });
     await this.prisma.pushToken.deleteMany({ where: { userId } });
     await this.prisma.user.update({
@@ -155,7 +158,7 @@ export class AuthService {
         googleId: null,
       },
     });
-    await this.audit.log({ actorId: userId, action: 'user.delete', target: 'User', targetId: userId });
+    await this.audit.log({ actorId: userId, action: 'user.delete', target: 'User', targetId: userId, ...(kakao ? { diff: { kakaoUnlink: kakao } } : {}) });
     return { ok: true };
   }
 }

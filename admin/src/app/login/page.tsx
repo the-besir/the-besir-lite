@@ -10,7 +10,7 @@ const ERR: Record<string, string> = {
   role: '운영자로 등록되지 않은 계정이에요. 관리자에게 등록을 요청해 주세요.',
   state: '로그인 확인에 실패했어요. 다시 시도해 주세요.',
   cancel: '로그인을 취소했어요.',
-  setup: '구글 로그인이 아직 설정되지 않았어요 (NEXT_PUBLIC_GOOGLE_CLIENT_ID).',
+  setup: '구글 로그인이 아직 설정되지 않았어요 (GOOGLE_CLIENT_ID).',
   server: '로그인하지 못했어요. 잠시 후 다시 시도해 주세요.',
   dev: '개발용 로그인이 꺼져 있어요 (server AUTH_DEV=on).',
 };

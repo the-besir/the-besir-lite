@@ -13,42 +13,86 @@ export interface SocialProfile {
   phone: string | null;
 }
 
-/** 카카오: 인가 코드 → 토큰 → /v2/user/me */
+/** 카카오 /v2/user/me 응답 (쓰는 것만) */
+export interface KakaoMe {
+  id: number;
+  kakao_account?: {
+    email?: string;
+    is_email_valid?: boolean;
+    is_email_verified?: boolean;
+    phone_number?: string;
+    name?: string;
+    profile?: { nickname?: string; profile_image_url?: string; is_default_image?: boolean };
+  };
+  properties?: { nickname?: string; profile_image?: string };
+}
+
+/** 카카오 전화번호 "+82 10-1234-5678" → "010-1234-5678" (나라 번호가 다르면 그대로) */
+export function kakaoPhone(v?: string): string | null {
+  if (!v) return null;
+  const m = /^\+82\s*0?(\d{1,2})-(\d{3,4})-(\d{4})$/.exec(v.trim());
+  return m ? `0${m[1]}-${m[2]}-${m[3]}` : v.trim();
+}
+
+/** 카카오 응답 → 프로필. 이메일은 카카오가 유효 · 인증됐다고 한 것만 쓴다 */
+export function kakaoToProfile(me: KakaoMe): SocialProfile {
+  const a = me.kakao_account ?? {};
+  const okEmail = a.email && a.is_email_valid !== false && a.is_email_verified !== false;
+  const img = a.profile?.is_default_image ? null : (a.profile?.profile_image_url ?? me.properties?.profile_image ?? null);
+  return {
+    provider: 'kakao',
+    id: String(me.id),
+    name: a.name ?? a.profile?.nickname ?? me.properties?.nickname ?? null,
+    email: okEmail ? a.email!.toLowerCase() : null,
+    avatarUrl: img,
+    phone: kakaoPhone(a.phone_number),
+  };
+}
+
+/** 카카오: 인가 코드 → 토큰 → /v2/user/me. 받을 항목(닉네임 · 이메일 등)은 카카오 디벨로퍼스 동의 항목에서 정한다 */
 export async function kakaoProfile(code: string, redirectUri: string): Promise<SocialProfile> {
   const clientId = env('KAKAO_REST_KEY');
   if (!clientId) throw new ServiceUnavailableException('카카오 로그인이 설정되지 않았어요 (KAKAO_REST_KEY).');
+  const secret = env('KAKAO_CLIENT_SECRET');
   const tk = await fetchJson<{ access_token: string }>('https://kauth.kakao.com/oauth/token', {
     ...form({
       grant_type: 'authorization_code',
       client_id: clientId,
       redirect_uri: redirectUri,
       code,
-      ...(env('KAKAO_CLIENT_SECRET') ? { client_secret: env('KAKAO_CLIENT_SECRET')! } : {}),
+      ...(secret ? { client_secret: secret } : {}),
     }),
     label: '카카오',
   }).catch((e: Error) => {
     throw new BadRequestException(`카카오 로그인에 실패했어요. ${e.message}`);
   });
-  const me = await fetchJson<{
-    id: number;
-    kakao_account?: {
-      email?: string;
-      phone_number?: string;
-      profile?: { nickname?: string; profile_image_url?: string };
-    };
-  }>('https://kapi.kakao.com/v2/user/me', {
+  const me = await fetchJson<KakaoMe>('https://kapi.kakao.com/v2/user/me', {
     headers: { authorization: `Bearer ${tk.access_token}` },
     label: '카카오',
+  }).catch((e: Error) => {
+    throw new BadRequestException(`카카오 사용자 정보를 받지 못했어요. ${e.message}`);
   });
-  const a = me.kakao_account ?? {};
-  return {
-    provider: 'kakao',
-    id: String(me.id),
-    name: a.profile?.nickname ?? null,
-    email: a.email ?? null,
-    avatarUrl: a.profile?.profile_image_url ?? null,
-    phone: a.phone_number ?? null,
-  };
+  return kakaoToProfile(me);
+}
+
+/**
+ * 탈퇴할 때 카카오 앱 연결을 끊는다 (어드민 키 KAKAO_ADMIN_KEY 가 있을 때만).
+ * 실패해도 탈퇴는 그대로 진행한다: 결과만 돌려준다.
+ */
+export async function kakaoUnlink(kakaoId: string): Promise<'ok' | 'skip' | 'fail'> {
+  const key = env('KAKAO_ADMIN_KEY');
+  if (!key) return 'skip';
+  try {
+    await fetchJson('https://kapi.kakao.com/v1/user/unlink', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: `KakaoAK ${key}` },
+      body: new URLSearchParams({ target_id_type: 'user_id', target_id: kakaoId }),
+      label: '카카오',
+    });
+    return 'ok';
+  } catch {
+    return 'fail';
+  }
 }
 
 /** 네이버 로그인: 인가 코드 → 토큰 → /v1/nid/me */

@@ -12,6 +12,8 @@ const ERR: Record<string, string> = {
   cancel: '로그인을 취소했어요.',
   state: '로그인 확인에 실패했어요. 다시 시도해 주세요.',
   server: '로그인하지 못했어요. 잠시 후 다시 시도해 주세요.',
+  setup: '이 로그인은 아직 준비 중이에요. 다른 방법으로 시작해 주세요.',
+  blocked: '사용할 수 없는 계정이에요. 고객센터로 문의해 주세요.',
   dev: '개발용 로그인이 꺼져 있어요 (server AUTH_DEV=on).',
 };
 
@@ -21,7 +23,7 @@ function redirectUri(p: string) {
 
 function go(p: 'kakao' | 'naver' | 'apple') {
   const ru = encodeURIComponent(redirectUri(p));
-  if (p === 'kakao') location.href = `https://kauth.kakao.com/oauth/authorize?response_type=code&client_id=${process.env.NEXT_PUBLIC_KAKAO_CLIENT_ID}&redirect_uri=${ru}`;
+  if (p === 'kakao') location.href = '/auth/kakao';
   if (p === 'naver') {
     const state = crypto.randomUUID();
     document.cookie = `lite_oauth_state=${state}; path=/; max-age=600; samesite=lax`;

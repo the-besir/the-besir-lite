@@ -59,6 +59,9 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 
+/** 소셜 로그인 화면 호스트 (카카오 · 네이버 · 애플) */
+private val LOGIN_HOSTS = setOf("kauth.kakao.com", "accounts.kakao.com", "nid.naver.com", "appleid.apple.com")
+
 /**
  * 앱 화면 전체. 사장님 웹(app.<도메인>)을 웹뷰로 띄운다. iOS 의 WebViewController 와 같은 규칙.
  * - 앱 호스트(BuildConfig.HOSTS)는 앱 안에서, 다른 http(s) 주소는 Custom Tab 으로, tel: · mailto: · intent: 등은 해당 앱으로 연다
@@ -328,6 +331,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** 소셜 로그인 화면: 웹뷰 안에서 열어야 로그인 쿠키가 앱에 남는다. 브리지 · 푸시 링크 신뢰 판단에는 쓰지 않는다 */
+    private fun isLoginPage(uri: Uri): Boolean =
+        uri.scheme.equals("https", ignoreCase = true) && (uri.host?.lowercase() ?: "") in LOGIN_HOSTS
+
     private fun isInternal(uri: Uri): Boolean {
         val scheme = uri.scheme?.lowercase()
         return (scheme == "https" || scheme == "http") && hosts.contains(uri.host?.lowercase() ?: "")
@@ -337,7 +344,8 @@ class MainActivity : AppCompatActivity() {
     private fun route(view: WebView, uri: Uri): Boolean {
         when (uri.scheme?.lowercase()) {
             "http", "https" -> {
-                if (isInternal(uri)) return false
+                // 앱 호스트 · 소셜 로그인 화면(카카오 · 네이버 · 애플)은 앱 안에서 연다
+                if (isInternal(uri) || isLoginPage(uri)) return false
                 openTab(uri)
                 // 빈 미리보기 창이 바깥 주소로 가려던 것이면 창을 닫는다
                 // (getUrl 은 이미 가려던 주소를 돌려주므로 방문 기록으로 판단한다)

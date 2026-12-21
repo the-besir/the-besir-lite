@@ -193,7 +193,8 @@ extension WebViewController: WKNavigationDelegate {
         switch scheme {
         case "http", "https":
             // 앱 호스트, 그리고 페이지 안의 iframe(지도 · 결제창 등)은 그대로 연다
-            if AppConfig.isInternal(url) || action.targetFrame?.isMainFrame == false { return decisionHandler(.allow) }
+            // 앱 호스트 · 소셜 로그인 화면(카카오 · 네이버 · 애플)은 앱 안에서 연다
+            if AppConfig.isInternal(url) || AppConfig.isLoginPage(url) || action.targetFrame?.isMainFrame == false { return decisionHandler(.allow) }
             decisionHandler(.cancel)
             openSafari(url)
             // 빈 미리보기 창이 바깥 주소로 가려던 것이면 창을 닫는다

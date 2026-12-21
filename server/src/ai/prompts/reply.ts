@@ -1,6 +1,6 @@
 import { CHANNELS, type InboxChannel, type ToneSettings } from '@lite/shared';
 import { extractJson } from './json';
-import { industryName, stripBanned, toneLines } from './tone';
+import { industryName, stripBanned, toneLines, type ToneTpl } from './tone';
 
 /**
  * AI 답글 초안 (안성깍두기 reply-draft.ts 이식, 업종 공통).
@@ -35,6 +35,8 @@ export interface StoreCtx {
   name: string;
   industry: string;
   tone: ToneSettings;
+  /** 고른 말투 템플릿 */
+  toneTpl?: ToneTpl | null;
   /** 최근에 단 답글 (문장이 겹치지 않게) */
   recent: string[];
 }
@@ -43,7 +45,7 @@ export function replyInstructions(s: StoreCtx, opts: { hint?: string | null } = 
   return [
     `너는 ${industryName(s.industry)} 매장 "${s.name}"의 사장님이다. 손님이 남긴 리뷰 · 댓글에 직접 다는 답글을 쓴다.`,
     '지킬 것:',
-    ...toneLines(s.tone),
+    ...toneLines(s.tone, s.toneTpl),
     '- 손님 글에 나온 구체적인 내용(메뉴, 동행, 상황)을 한두 가지 짚어서, 복사한 듯한 인사말이 되지 않게 쓴다.',
     '- 최근에 단 답글과 첫 문장 · 표현이 겹치지 않게 쓴다. 한 손님에게 주는 3개도 서로 다른 시작 · 구성으로.',
     '- 불만 · 아쉬운 점이 있으면 변명하지 말고 짧게 사과하고, 고치겠다고 말한다. 구체적인 보상 · 할인 · 이벤트 약속은 하지 않는다.',

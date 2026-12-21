@@ -4,7 +4,7 @@ import { TRIAL_DAYS } from '@lite/shared';
 import { Button, Input, BrandLogo } from '@lite/ui';
 import { MessageSquareHeart, Sparkles, Wand2 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Logo } from '@/components/logo';
 import { isDemo } from '@/lib/api';
 
@@ -21,16 +21,19 @@ function redirectUri(p: string) {
   return `${process.env.NEXT_PUBLIC_APP_URL ?? location.origin}/auth/callback/${p}`;
 }
 
+/** 카카오 · 네이버는 서버 쪽 시작 주소(state 쿠키), 애플은 아이폰 앱에서만 */
 function go(p: 'kakao' | 'naver' | 'apple') {
-  const ru = encodeURIComponent(redirectUri(p));
   if (p === 'kakao') location.href = '/auth/kakao';
-  if (p === 'naver') {
-    const state = crypto.randomUUID();
-    document.cookie = `lite_oauth_state=${state}; path=/; max-age=600; samesite=lax`;
-    location.href = `https://nid.naver.com/oauth2.0/authorize?response_type=code&client_id=${process.env.NEXT_PUBLIC_NAVER_CLIENT_ID}&redirect_uri=${ru}&state=${state}`;
-  }
+  if (p === 'naver') location.href = '/auth/naver';
   if (p === 'apple')
-    location.href = `https://appleid.apple.com/auth/authorize?response_type=code%20id_token&response_mode=form_post&scope=name%20email&client_id=${process.env.NEXT_PUBLIC_APPLE_CLIENT_ID}&redirect_uri=${ru}`;
+    location.href = `https://appleid.apple.com/auth/authorize?response_type=code%20id_token&response_mode=form_post&scope=name%20email&client_id=${process.env.NEXT_PUBLIC_APPLE_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri('apple'))}`;
+}
+
+/** 아이폰 앱 안인지 (앱이 User-Agent 끝에 "TheBesirLite/1.0.0 iOS" 를 붙인다). 애플 심사 규칙 때문에 아이폰 앱에서만 애플 로그인을 보인다 */
+function useIosApp() {
+  const [ios, setIos] = useState(false);
+  useEffect(() => setIos(/TheBesirLite\/[\d.]+ iOS/.test(navigator.userAgent)), []);
+  return ios;
 }
 
 export default function LoginPage() {
@@ -46,6 +49,7 @@ function Login() {
   const router = useRouter();
   const err = sp.get('error');
   const [devOpen, setDevOpen] = useState(false);
+  const iosApp = useIosApp();
 
   return (
     <div className="flex min-h-dvh">
@@ -103,10 +107,12 @@ function Login() {
                   <span className="text-[17px] font-black">N</span>
                   네이버로 시작하기
                 </button>
-                <button onClick={() => go('apple')} className="flex h-[52px] items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-bold text-card active:scale-[0.98]">
+                {iosApp && (
+                  <button onClick={() => go('apple')} className="flex h-[52px] items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-bold text-card active:scale-[0.98]">
                   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden fill="currentColor"><path d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.45-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.48.83-.72 0-1.82-.81-3-.79-1.54.02-2.96.9-3.76 2.27-1.6 2.78-.41 6.9 1.15 9.16.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.4-.92-2.42-3.65zM14.1 5.86c.63-.77 1.06-1.83.94-2.89-.91.04-2.01.61-2.66 1.37-.58.67-1.1 1.76-.96 2.8 1.02.08 2.05-.52 2.68-1.28z" /></svg>
                   Apple로 계속하기
                 </button>
+                )}
                 <button onClick={() => setDevOpen((v) => !v)} className="mt-2 text-xs text-ink-3">
                   개발용 로그인
                 </button>

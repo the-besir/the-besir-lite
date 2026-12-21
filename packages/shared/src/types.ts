@@ -15,7 +15,30 @@ export interface Me {
   email: string | null;
   role: Role;
   avatarUrl?: string | null;
+  phone: string | null;
+  gender: Gender | null;
+  ageRange: AgeRange | null;
+  /** 이름 · 성별 · 연령대 · 연락처를 다 받았는지 (아니면 가입 정보 화면부터) */
+  profileComplete: boolean;
   subscription: Subscription;
+}
+
+export type Gender = 'M' | 'F';
+export const GENDER_LABEL: Record<Gender, string> = { M: '남성', F: '여성' };
+
+/** 연령대 (네이버 '20-29' · 카카오 '20~29' 를 이 모양으로 맞춘다) */
+export const AGE_RANGES = ['10-19', '20-29', '30-39', '40-49', '50-59', '60-69', '70-'] as const;
+export type AgeRange = (typeof AGE_RANGES)[number];
+export const AGE_LABEL: Record<AgeRange, string> = {
+  '10-19': '10대', '20-29': '20대', '30-39': '30대', '40-49': '40대', '50-59': '50대', '60-69': '60대', '70-': '70대 이상',
+};
+
+/** 가입 정보 입력 (소셜 로그인에서 못 받은 것) */
+export interface ProfileInput {
+  name: string;
+  gender: Gender;
+  ageRange: AgeRange;
+  phone: string;
 }
 
 export type Industry = 'korean' | 'cafe' | 'bar' | 'bakery' | 'chicken' | 'pizza' | 'japanese' | 'chinese' | 'western' | 'snack' | 'etc';
@@ -26,6 +49,8 @@ export const INDUSTRY_LABEL: Record<Industry, string> = {
 };
 
 export interface ToneSettings {
+  /** 고른 말투 템플릿 (운영자가 등록한 것). 없으면 style 로 */
+  templateId?: string | null;
   /** 말투 예시 (사장님이 직접 쓴 답글) */
   samples: string[];
   /** 말투 고르기 */
@@ -33,7 +58,7 @@ export interface ToneSettings {
   emoji: boolean;
   signature: string;
   bannedWords: string[];
-  autoReply: { enabled: boolean; minRating: number; at: string /** HH:mm */ };
+  autoReply: { enabled: boolean; minRating: number; at: string /** HH:mm 또는 now(바로) */ };
 }
 
 export interface Store {
@@ -120,6 +145,8 @@ export interface InboxItem {
 
 export interface InboxQuery {
   status?: 'todo' | 'done' | 'all';
+  /** 리뷰함(네이버 리뷰) · 댓글함(인스타 · 스레드 댓글) */
+  kind?: 'review' | 'comment' | 'all';
   channel?: InboxChannel | 'all';
   sentiment?: Sentiment | 'all';
   q?: string;
@@ -128,6 +155,8 @@ export interface InboxQuery {
 export interface InboxCounts {
   todo: number;
   neg: number;
+  /** 답 안 한 리뷰 · 댓글 수 */
+  byKind: { review: number; comment: number };
   byChannel: Partial<Record<InboxChannel, number>>;
 }
 
@@ -147,19 +176,91 @@ export interface PostTarget {
   error: string | null;
 }
 
+export interface PostMediaItem {
+  url: string;
+  kind: 'image' | 'video';
+  /** 템플릿을 입히기 전 원본 */
+  sourceUrl?: string | null;
+  /** 영상 입히기 상태 */
+  render?: 'done' | 'pending' | 'failed';
+}
+
 export interface Post {
   id: string;
   storeId: string;
   memo: string;
   caption: string;
   hashtags: string[];
-  media: { url: string; kind: 'image' | 'video' }[];
+  media: PostMediaItem[];
+  templateId: string | null;
   channels: PostChannel[];
   scheduledAt: string | null;
   status: PostStatus;
   targets: PostTarget[];
   stats: { likes: number; comments: number; reach: number } | null;
   createdAt: string;
+}
+
+/** 게시글 만들기: 사진은 앱에서 템플릿을 입혀 올린 결과, 영상은 원본 + 틀 PNG(서버가 입힌다) */
+export interface PostMediaInput {
+  url: string;
+  kind?: 'image' | 'video';
+  sourceUrl?: string | null;
+  overlayUrl?: string | null;
+  ratio?: TemplateRatio | null;
+}
+
+/* ───────── 템플릿 (운영자가 등록) ───────── */
+
+export interface ToneTemplate {
+  id: string;
+  name: string;
+  description: string;
+  /** AI 에게 주는 말투 지침 */
+  guide: string;
+  samples: string[];
+  emoji: boolean;
+  active: boolean;
+  order: number;
+}
+
+export type TemplateRatio = '1:1' | '4:5' | '9:16';
+export const TEMPLATE_RATIOS: Record<TemplateRatio, { w: number; h: number; label: string }> = {
+  '1:1': { w: 1080, h: 1080, label: '정사각 1:1 (피드)' },
+  '4:5': { w: 1080, h: 1350, label: '세로 4:5 (피드)' },
+  '9:16': { w: 1080, h: 1920, label: '세로 9:16 (릴스 · 스토리)' },
+};
+
+/** 글자 자리. 위치 · 크기는 캔버스 너비 · 높이에 대한 비율(0~1) */
+export interface TemplateSlot {
+  /** storeName 은 매장 이름이 자동으로 들어간다 */
+  key: string;
+  label: string;
+  /** 기본 글 (사장님이 바꿀 수 있다) */
+  placeholder: string;
+  x: number;
+  y: number;
+  w: number;
+  /** 글자 크기 (캔버스 너비 대비) */
+  size: number;
+  color: string;
+  align: 'left' | 'center' | 'right';
+  weight: 400 | 700 | 900;
+  /** 글 뒤 띠 색 (없으면 그림자만) */
+  background?: string | null;
+  maxLength: number;
+}
+
+export interface PostTemplate {
+  id: string;
+  name: string;
+  description: string;
+  ratio: TemplateRatio;
+  frameUrl: string | null;
+  slots: TemplateSlot[];
+  kinds: ('image' | 'video')[];
+  active: boolean;
+  order: number;
 }
 
 export interface CaptionDraft {

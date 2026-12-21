@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { TRIAL_DAYS, TRIAL_PLAN } from '@lite/shared';
-import type { Role, User } from '@prisma/client';
+import type { Prisma, Role, User } from '@prisma/client';
 import { devAuth } from '../common/env';
 import { AccountService } from '../core/account.service';
 import { AuditService } from '../core/audit.service';
@@ -31,7 +31,7 @@ export class AuthService {
   /** 새 사장님: 프로 14일 체험 (카드 없이, 끝나면 무료) */
   private async createOwner(
     d: { name: string; email: string | null; role?: Role } & Partial<
-      Pick<User, 'avatarUrl' | 'phone' | 'kakaoId' | 'naverId' | 'appleId' | 'googleId'>
+      Pick<User, 'avatarUrl' | 'phone' | 'gender' | 'ageRange' | 'kakaoId' | 'naverId' | 'appleId' | 'googleId'>
     >,
   ) {
     return this.prisma.user.create({
@@ -70,12 +70,22 @@ export class AuthService {
     let u = await this.prisma.user.findFirst({ where: { [field]: p.id } });
     if (u?.deletedAt) throw new ForbiddenException('탈퇴한 계정이에요. 고객센터로 문의해 주세요.');
     let isNew = false;
-    if (!u) {
+    if (u) {
+      // 비어 있는 가입 정보만 채운다 (사장님이 고친 값은 덮지 않는다)
+      const fill: Prisma.UserUpdateInput = {};
+      if (!u.phone && p.phone) fill.phone = p.phone;
+      if (!u.gender && p.gender) fill.gender = p.gender;
+      if (!u.ageRange && p.ageRange) fill.ageRange = p.ageRange;
+      if (!u.email && p.email) fill.email = p.email;
+      if (Object.keys(fill).length) u = await this.prisma.user.update({ where: { id: u.id }, data: fill });
+    } else {
       u = await this.createOwner({
         name: p.name ?? '사장님',
         email: p.email,
         avatarUrl: p.avatarUrl,
         phone: p.phone,
+        gender: p.gender,
+        ageRange: p.ageRange,
         [field]: p.id,
       });
       isNew = true;
@@ -151,6 +161,8 @@ export class AuthService {
         name: '탈퇴한 사용자',
         email: null,
         phone: null,
+        gender: null,
+        ageRange: null,
         avatarUrl: null,
         kakaoId: null,
         naverId: null,

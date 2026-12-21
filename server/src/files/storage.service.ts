@@ -49,6 +49,25 @@ export class StorageService {
     return `${s3.publicUrl}/${key}`;
   }
 
+  /**
+   * 브라우저가 저장소에 바로 올릴 주소 (S3 presigned PUT, 15분). 서버 · Vercel 중계를 거치지 않아 큰 영상도 올라간다.
+   * 로컬 저장(개발)이면 null: 예전처럼 서버로 올린다. 버킷 CORS 에 앱 주소의 PUT 을 열어 둬야 한다.
+   */
+  presignPut(key: string, mime: string, expiresSec = 900): { uploadUrl: string; url: string } | null {
+    const s3 = this.s3;
+    if (!s3) return null;
+    const url = `${s3.endpoint}/${s3.bucket}/${key.split('/').map(encodeURIComponent).join('/')}`;
+    return { uploadUrl: presignV4('PUT', url, mime, expiresSec, s3), url: `${s3.publicUrl}/${key}` };
+  }
+
+  /** 우리 저장소 주소인지 (서버가 받아 올 파일은 우리 것만: 아무 주소나 받지 않는다) */
+  isOwnUrl(url: string): boolean {
+    const bases = [`${apiUrl()}/uploads/`];
+    const s3 = this.s3;
+    if (s3) bases.push(`${s3.publicUrl}/`);
+    return bases.some((b) => url.startsWith(b)) && !url.includes('..');
+  }
+
   /** 공개 주소 → 내용 (AI 작업자에게 사진을 넘길 때) */
   async read(url: string): Promise<Buffer> {
     const local = `${apiUrl()}/uploads/`;
@@ -112,4 +131,42 @@ function signV4(
     ...headers,
     authorization: `AWS4-HMAC-SHA256 Credential=${c.key}/${scope}, SignedHeaders=${names.join(';')}, Signature=${sig}`,
   };
+}
+
+/** RFC 3986 (S3 서명용) */
+const enc = (v: string) => encodeURIComponent(v).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+
+/** AWS Signature V4 쿼리 서명 (presigned URL). content-type 도 서명에 넣어 그 형식으로만 올라가게 한다 */
+export function presignV4(
+  method: string,
+  url: string,
+  mime: string,
+  expiresSec: number,
+  c: { key: string; secret: string; region: string },
+  now = new Date(),
+): string {
+  const u = new URL(url);
+  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+  const day = amzDate.slice(0, 8);
+  const scope = `${day}/${c.region}/s3/aws4_request`;
+  // mime 이 비면 host 만 서명 (AWS 예시와 같은 모양)
+  const signed = mime ? 'content-type;host' : 'host';
+  const hdrs = mime ? `content-type:${mime}\nhost:${u.host}\n` : `host:${u.host}\n`;
+  const q: Record<string, string> = {
+    'X-Amz-Algorithm': 'AWS4-HMAC-SHA256',
+    'X-Amz-Credential': `${c.key}/${scope}`,
+    'X-Amz-Date': amzDate,
+    'X-Amz-Expires': String(expiresSec),
+    'X-Amz-SignedHeaders': signed,
+  };
+  const qs = Object.keys(q)
+    .sort()
+    .map((k) => `${enc(k)}=${enc(q[k])}`)
+    .join('&');
+  const canonical = [method, u.pathname, qs, hdrs, signed, 'UNSIGNED-PAYLOAD'].join('\n');
+  const toSign = ['AWS4-HMAC-SHA256', amzDate, scope, hex(canonical)].join('\n');
+  const kDate = hmac(`AWS4${c.secret}`, day);
+  const kSign = hmac(hmac(hmac(kDate, c.region), 's3'), 'aws4_request');
+  const sig = createHmac('sha256', kSign).update(toSign).digest('hex');
+  return `${u.origin}${u.pathname}?${qs}&X-Amz-Signature=${sig}`;
 }

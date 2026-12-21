@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * 앱 틀. 넓은 화면(lg ≥ 1024px): 왼쪽 사이드바 + 위 막대. 휴대폰 · 앱: 위 머리(매장 바꾸기 · 알림) + 아래 탭 5개.
+ * 앱 틀. 넓은 화면(lg ≥ 1024px): 왼쪽 사이드바 + 위 막대. 휴대폰 · 앱: 위 머리(매장 바꾸기 · 알림) + 아래 탭 5개 (분석은 사이드바 · 홈에서).
  */
 import { PLANS, type Store } from '@lite/shared';
 import { Avatar, Badge, Button, Sheet, cn } from '@lite/ui';
-import { BarChart3, Bell, Check, ChevronDown, Home, LogOut, MessageSquareText, Plus, Settings, Sparkles, Store as StoreIcon, SquarePen } from 'lucide-react';
+import { BarChart3, Bell, Check, ChevronDown, Home, LogOut, MessageCircle, MessageSquareText, Plus, Settings, Sparkles, Store as StoreIcon, SquarePen } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
@@ -14,23 +14,27 @@ import { useApp } from '@/lib/app-context';
 import { useQuery } from '@/lib/query';
 import { Logo } from './logo';
 
-const NAV = [
+type NavItem = { href: string; label: string; short?: string; icon: typeof Home; badge?: 'review' | 'comment'; desktopOnly?: boolean };
+
+const NAV: NavItem[] = [
   { href: '/', label: '홈', icon: Home },
-  { href: '/inbox', label: '리뷰 · 댓글', short: '리뷰', icon: MessageSquareText, badge: true },
+  { href: '/inbox', label: '리뷰함', short: '리뷰', icon: MessageSquareText, badge: 'review' },
+  { href: '/comments', label: '댓글함', short: '댓글', icon: MessageCircle, badge: 'comment' },
   { href: '/posts', label: '게시물', icon: SquarePen },
-  { href: '/insights', label: '분석', icon: BarChart3 },
+  { href: '/insights', label: '분석', icon: BarChart3, desktopOnly: true },
   { href: '/settings', label: '설정', icon: Settings },
-] as const;
+];
 
 function useActive() {
   const path = usePathname();
   return (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(href + '/'));
 }
 
+/** 답 안 한 리뷰 · 댓글 수 (메뉴 배지) */
 function useTodo() {
   const { storeId } = useApp();
   const q = useQuery(storeId ? `inbox:${storeId}:counts` : null, () => api.inbox(storeId!, { status: 'todo' }).then((r) => r.counts), { refreshMs: 30_000 });
-  return q.data?.todo ?? 0;
+  return q.data?.byKind ?? { review: 0, comment: 0 };
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -84,7 +88,7 @@ function Sidebar({ onStore }: { onStore: () => void }) {
             >
               <n.icon className="size-[19px]" strokeWidth={on ? 2.4 : 2} />
               <span className="flex-1">{n.label}</span>
-              {'badge' in n && todo > 0 && <span className="min-w-5 rounded-full bg-bad px-1.5 text-center text-[11px] leading-5 font-bold text-white">{todo}</span>}
+              {n.badge && todo[n.badge] > 0 && <span className="min-w-5 rounded-full bg-bad px-1.5 text-center text-[11px] leading-5 font-bold text-white">{todo[n.badge]}</span>}
             </Link>
           );
         })}
@@ -164,14 +168,15 @@ function TabBar() {
   return (
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card/92 backdrop-blur-xl lg:hidden">
       <div className="mx-auto flex h-[62px] max-w-lg">
-        {NAV.map((n) => {
+        {NAV.filter((n) => !n.desktopOnly).map((n) => {
           const on = active(n.href);
+          const count = n.badge ? todo[n.badge] : 0;
           return (
             <Link key={n.href} href={n.href} className="relative flex flex-1 flex-col items-center justify-center gap-1 active:scale-95">
               <n.icon className={cn('size-6 transition', on ? 'text-ink' : 'text-ink-3')} strokeWidth={on ? 2.3 : 1.8} />
-              <span className={cn('text-[11px] font-semibold', on ? 'text-ink' : 'text-ink-3')}>{'short' in n ? n.short : n.label}</span>
-              {'badge' in n && todo > 0 && (
-                <span className="absolute top-1.5 left-1/2 ml-1.5 min-w-[18px] rounded-full bg-bad px-1 text-center text-[10px] leading-[18px] font-bold text-white">{todo > 99 ? '99+' : todo}</span>
+              <span className={cn('text-[11px] font-semibold', on ? 'text-ink' : 'text-ink-3')}>{n.short ?? n.label}</span>
+              {count > 0 && (
+                <span className="absolute top-1.5 left-1/2 ml-1.5 min-w-[18px] rounded-full bg-bad px-1 text-center text-[10px] leading-[18px] font-bold text-white">{count > 99 ? '99+' : count}</span>
               )}
             </Link>
           );

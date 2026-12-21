@@ -1,6 +1,7 @@
 import { BadRequestException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { createLocalJWKSet, importPKCS8, jwtVerify, SignJWT, type JSONWebKeySet, type JWTPayload } from 'jose';
 import { env } from '../common/env';
+import { AGE_RANGES, type AgeRange, type Gender } from '@lite/shared';
 import { fetchJson, form } from '../common/http';
 
 /** 소셜 로그인 공급자에서 받은 프로필 */
@@ -11,6 +12,35 @@ export interface SocialProfile {
   email: string | null;
   avatarUrl: string | null;
   phone: string | null;
+  gender: Gender | null;
+  ageRange: AgeRange | null;
+}
+
+/** 성별: 네이버 M · F · U, 카카오 male · female */
+export function genderOf(v?: string | null): Gender | null {
+  const g = (v ?? '').trim().toLowerCase();
+  return g === 'm' || g === 'male' ? 'M' : g === 'f' || g === 'female' ? 'F' : null;
+}
+
+/** 연령대: 네이버 "20-29", 카카오 "20~29" · "1~9" · "90~" → AGE_RANGES */
+export function ageRangeOf(v?: string | null): AgeRange | null {
+  const m = /^(\d{1,2})\s*[-~]/.exec((v ?? '').trim());
+  if (!m) return null;
+  const lo = Number(m[1]);
+  if (lo < 20) return '10-19';
+  if (lo >= 70) return '70-';
+  const k = `${Math.floor(lo / 10) * 10}-${Math.floor(lo / 10) * 10 + 9}` as AgeRange;
+  return (AGE_RANGES as readonly string[]).includes(k) ? k : null;
+}
+
+/** 휴대폰 번호를 010-1234-5678 로 (+82 · 하이픈 없는 것 포함). 못 읽으면 다듬기만 */
+export function phoneOf(v?: string | null): string | null {
+  if (!v?.trim()) return null;
+  let d = v.replace(/[^\d+]/g, '');
+  if (d.startsWith('+82')) d = '0' + d.slice(3).replace(/^0/, '');
+  d = d.replace(/\D/g, '');
+  const m = /^(01\d)(\d{3,4})(\d{4})$/.exec(d);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : v.trim();
 }
 
 /** 카카오 /v2/user/me 응답 (쓰는 것만) */
@@ -22,17 +52,15 @@ export interface KakaoMe {
     is_email_verified?: boolean;
     phone_number?: string;
     name?: string;
+    gender?: string;
+    age_range?: string;
     profile?: { nickname?: string; profile_image_url?: string; is_default_image?: boolean };
   };
   properties?: { nickname?: string; profile_image?: string };
 }
 
-/** 카카오 전화번호 "+82 10-1234-5678" → "010-1234-5678" (나라 번호가 다르면 그대로) */
-export function kakaoPhone(v?: string): string | null {
-  if (!v) return null;
-  const m = /^\+82\s*0?(\d{1,2})-(\d{3,4})-(\d{4})$/.exec(v.trim());
-  return m ? `0${m[1]}-${m[2]}-${m[3]}` : v.trim();
-}
+/** 카카오 전화번호 "+82 10-1234-5678" → "010-1234-5678" */
+export const kakaoPhone = (v?: string) => phoneOf(v);
 
 /** 카카오 응답 → 프로필. 이메일은 카카오가 유효 · 인증됐다고 한 것만 쓴다 */
 export function kakaoToProfile(me: KakaoMe): SocialProfile {
@@ -46,6 +74,8 @@ export function kakaoToProfile(me: KakaoMe): SocialProfile {
     email: okEmail ? a.email!.toLowerCase() : null,
     avatarUrl: img,
     phone: kakaoPhone(a.phone_number),
+    gender: genderOf(a.gender),
+    ageRange: ageRangeOf(a.age_range),
   };
 }
 
@@ -121,6 +151,8 @@ export async function naverProfile(code: string, state: string | undefined): Pro
       nickname?: string;
       profile_image?: string;
       mobile?: string;
+      gender?: string;
+      age?: string;
     };
   }>('https://openapi.naver.com/v1/nid/me', {
     headers: { authorization: `Bearer ${tk.access_token}` },
@@ -134,7 +166,9 @@ export async function naverProfile(code: string, state: string | undefined): Pro
     name: r.name ?? r.nickname ?? null,
     email: r.email ?? null,
     avatarUrl: r.profile_image ?? null,
-    phone: r.mobile ?? null,
+    phone: phoneOf(r.mobile),
+    gender: genderOf(r.gender),
+    ageRange: ageRangeOf(r.age),
   };
 }
 
@@ -285,5 +319,7 @@ export async function appleProfile(d: {
     email: c.email ?? null,
     avatarUrl: null,
     phone: null,
+    gender: null,
+    ageRange: null,
   };
 }

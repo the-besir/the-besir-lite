@@ -25,10 +25,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [storeId, setId] = useState<string | null>(null);
   const router = useRouter();
 
-  // 매장이 하나도 없으면(가입하다 그만둔 경우 등) 매장 등록부터
+  // 가입 정보(이름 · 성별 · 연령대 · 연락처)가 빠졌으면 그것부터, 매장이 없으면 네이버 연결부터
   useEffect(() => {
-    if (stores.data && stores.data.length === 0) router.replace('/onboarding');
-  }, [stores.data, router]);
+    if (me.data && !me.data.profileComplete) router.replace('/signup');
+    else if (stores.data && stores.data.length === 0) router.replace('/onboarding');
+  }, [me.data, stores.data, router]);
 
   useEffect(() => {
     const list = stores.data;

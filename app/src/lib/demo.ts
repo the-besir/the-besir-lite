@@ -17,7 +17,9 @@ import {
   type Me,
   type Payment,
   type Post,
+  type PostTemplate,
   type Sentiment,
+  type ToneTemplate,
   type Store,
   type Subscription,
 } from '@lite/shared';
@@ -40,7 +42,8 @@ const tone = (signature: string): Store['tone'] => ({
   emoji: true,
   signature,
   bannedWords: [],
-  autoReply: { enabled: false, minRating: 5, at: '21:00' },
+  templateId: 't1',
+  autoReply: { enabled: true, minRating: 4, at: 'now' },
 });
 
 const stores: Store[] = [
@@ -152,7 +155,7 @@ const inbox: InboxItem[] = [...build('s1', S1), ...build('s2', S2)];
 
 /* ───────── 게시물 ───────── */
 
-const posts: Post[] = [
+const posts: Post[] = ([
   {
     id: 'p1', storeId: 's1', memo: '비 오는 날 김치찌개', caption: '비 오는 날엔 역시 김치찌개 ☔️\n돼지고기 듬뿍 넣고 푹 끓였어요.\n오늘 저녁 따끈하게 어떠세요?', hashtags: ['연남동맛집', '김치찌개', '혼밥'],
     media: [{ url: IMG('kimchi', 800, 1000), kind: 'image' }], channels: ['ig', 'th'], scheduledAt: null, status: 'done',
@@ -170,7 +173,7 @@ const posts: Post[] = [
     media: [{ url: IMG('jeyuk', 800, 1000), kind: 'image' }], channels: ['ig'], scheduledAt: null, status: 'done',
     targets: [{ channel: 'ig', caption: '', status: 'done', url: null, error: null }], stats: { likes: 86, comments: 9, reach: 1540 }, createdAt: iso(now() - 6 * D),
   },
-];
+] as Omit<Post, 'templateId'>[]).map((p) => ({ ...p, templateId: null }));
 
 /* ───────── 연결 · 구독 ───────── */
 
@@ -205,7 +208,45 @@ let sub: Subscription = {
   card: null,
 };
 
-const me = (): Me => ({ id: 'u1', name: '김온기', email: 'ongi@example.com', role: 'OWNER', subscription: sub });
+const profile = { name: '김온기', phone: '010-1234-5678' as string | null, gender: 'F' as Me['gender'], ageRange: '30-39' as Me['ageRange'] };
+const me = (): Me => ({
+  id: 'u1',
+  email: 'ongi@example.com',
+  role: 'OWNER',
+  ...profile,
+  profileComplete: !!(profile.name && profile.phone && profile.gender && profile.ageRange),
+  subscription: sub,
+});
+
+/* ───────── 템플릿 (운영자가 등록) ───────── */
+
+const toneTemplates: ToneTemplate[] = [
+  { id: 't1', name: '다정한 사장님', description: '따뜻하고 친근하게', guide: '단골에게 말하듯 따뜻하고 친근하게 쓴다.', samples: ['맛있게 드셔 주셔서 정말 감사해요! 다음에 오시면 더 정성껏 준비할게요 :)'], emoji: true, active: true, order: 1 },
+  { id: 't2', name: '정중한 사장님', description: '깔끔하고 예의 바르게', guide: '존댓말로 정중하고 깔끔하게 쓴다.', samples: ['소중한 리뷰 남겨 주셔서 감사합니다. 다음 방문도 기다리겠습니다.'], emoji: false, active: true, order: 2 },
+  { id: 't3', name: '밝은 사장님', description: '활기차고 유쾌하게', guide: '밝고 활기차게, 짧은 문장으로 쓴다.', samples: ['와 이렇게 좋은 리뷰라니요! 덕분에 오늘 하루 힘이 나요 😊'], emoji: true, active: true, order: 3 },
+  { id: 't4', name: '차분한 사장님', description: '담백하고 차분하게', guide: '담백하고 차분하게, 꾸밈 없이 쓴다.', samples: ['방문해 주셔서 감사합니다. 늘 같은 맛으로 준비하겠습니다.'], emoji: false, active: true, order: 4 },
+];
+
+const postTemplates: PostTemplate[] = [
+  {
+    id: 'p1', name: '오늘의 메뉴', description: '위에 큰 제목, 아래 매장 이름 띠', ratio: '4:5', frameUrl: null, kinds: ['image', 'video'], active: true, order: 1,
+    slots: [
+      { key: 'headline', label: '제목', placeholder: '오늘의 메뉴', x: 0.08, y: 0.07, w: 0.84, size: 0.085, color: '#ffffff', align: 'left', weight: 900, background: null, maxLength: 20 },
+      { key: 'storeName', label: '매장 이름', placeholder: '', x: 0.08, y: 0.9, w: 0.84, size: 0.042, color: '#111111', align: 'center', weight: 700, background: '#ffffffe6', maxLength: 24 },
+    ],
+  },
+  {
+    id: 'p2', name: '릴스 자막', description: '세로 영상 가운데 아래 자막', ratio: '9:16', frameUrl: null, kinds: ['video', 'image'], active: true, order: 2,
+    slots: [
+      { key: 'caption', label: '자막', placeholder: '갓 나온 따끈한 한 그릇', x: 0.1, y: 0.72, w: 0.8, size: 0.06, color: '#ffffff', align: 'center', weight: 700, background: '#00000099', maxLength: 30 },
+      { key: 'storeName', label: '매장 이름', placeholder: '', x: 0.1, y: 0.06, w: 0.8, size: 0.04, color: '#ffffff', align: 'center', weight: 700, background: null, maxLength: 24 },
+    ],
+  },
+  {
+    id: 'p3', name: '정사각 소식', description: '가운데 한 줄 소식', ratio: '1:1', frameUrl: null, kinds: ['image'], active: true, order: 3,
+    slots: [{ key: 'news', label: '소식', placeholder: '이번 주 신메뉴 출시', x: 0.1, y: 0.42, w: 0.8, size: 0.07, color: '#ffffff', align: 'center', weight: 900, background: '#5b4de6cc', maxLength: 20 }],
+  },
+];
 
 /* ───────── AI 작업 흉내 ───────── */
 
@@ -235,6 +276,25 @@ export const demoApi: Api = {
   async me() {
     await sleep(150);
     return me();
+  },
+  async saveProfile(v) {
+    await sleep(300);
+    Object.assign(profile, { name: v.name, phone: v.phone, gender: v.gender, ageRange: v.ageRange });
+    return me();
+  },
+  async naverConnect(v) {
+    await sleep(500);
+    const store = stores[0];
+    const c = await demoApi.connect(store.id, 'naver', v);
+    return { store, connection: c };
+  },
+  async toneTemplates() {
+    await sleep(150);
+    return toneTemplates;
+  },
+  async postTemplates() {
+    await sleep(150);
+    return postTemplates;
   },
   async stores() {
     await sleep(150);
@@ -336,10 +396,12 @@ export const demoApi: Api = {
     const counts = {
       todo: todoAll.length,
       neg: todoAll.filter((i) => i.ai.sentiment === 'neg').length,
+      byKind: { review: todoAll.filter((i) => i.kind === 'review').length, comment: todoAll.filter((i) => i.kind === 'comment').length },
       byChannel: todoAll.reduce<Record<string, number>>((m, i) => ((m[i.channel] = (m[i.channel] ?? 0) + 1), m), {}),
     };
     if (q.status === 'todo' || !q.status) items = items.filter((i) => i.reply.status !== 'posted' && i.reply.status !== 'queued');
     if (q.status === 'done') items = items.filter((i) => i.reply.status === 'posted' || i.reply.status === 'queued');
+    if (q.kind === 'review' || q.kind === 'comment') items = items.filter((i) => i.kind === q.kind);
     if (q.channel && q.channel !== 'all') items = items.filter((i) => i.channel === q.channel);
     if (q.sentiment && q.sentiment !== 'all') items = items.filter((i) => i.ai.sentiment === q.sentiment);
     if (q.q) items = items.filter((i) => i.body.includes(q.q!) || (i.author ?? '').includes(q.q!));
@@ -412,6 +474,8 @@ export const demoApi: Api = {
       id: 'p' + uid(),
       storeId,
       ...v,
+      templateId: v.templateId ?? null,
+      media: v.media.map((m) => ({ url: m.url, kind: m.kind ?? 'image', sourceUrl: m.sourceUrl ?? null, render: 'done' })),
       status: v.scheduledAt ? 'scheduled' : 'publishing',
       targets: v.channels.map((channel) => ({ channel, caption: v.caption, status: 'pending', url: null, error: null })),
       stats: null,

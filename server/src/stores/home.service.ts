@@ -45,7 +45,7 @@ export class HomeService {
   async home(u: AuthUser, storeId: string): Promise<HomeSummary> {
     const store = await this.access.store(u, storeId);
     const now = Date.now();
-    const [todo, todoNeg, r7, rPrev, conns, sub, lastPost, weekItems] = await Promise.all([
+    const [todo, todoNeg, r7, rPrev, conns, sub, lastPost, weekItems, todoComments] = await Promise.all([
       this.prisma.inboxItem.count({ where: { storeId, replyStatus: { in: [...TODO] } } }),
       this.prisma.inboxItem.count({ where: { storeId, replyStatus: { in: [...TODO] }, aiSentiment: 'neg' } }),
       this.prisma.inboxItem.count({ where: { storeId, kind: 'review', writtenAt: { gte: new Date(now - 7 * DAY) } } }),
@@ -57,6 +57,7 @@ export class HomeService {
         where: { storeId, kind: 'review', writtenAt: { gte: new Date(now - 7 * DAY) } },
         select: { writtenAt: true, rating: true },
       }),
+      this.prisma.inboxItem.count({ where: { storeId, kind: 'comment', replyStatus: { in: [...TODO] } } }),
     ]);
     let rating = await this.metric(storeId, 'naver', 'rating');
     if (rating.value == null) {
@@ -73,7 +74,9 @@ export class HomeService {
     if (!conns.some((c) => c.channel === 'naver' && c.status !== 'none'))
       tasks.push({ id: 'connect:naver', kind: 'connect', title: '네이버 연결하기', detail: '연결하면 리뷰에 바로 답글을 달 수 있어요', href: '/settings/connections' });
     if (todoNeg) tasks.push({ id: 'reply_neg', kind: 'reply_neg', title: `불만 리뷰 ${todoNeg}개`, detail: '먼저 답해 주세요', href: '/inbox?sentiment=neg' });
-    if (todo - todoNeg > 0) tasks.push({ id: 'reply', kind: 'reply', title: `답 안 한 리뷰 · 댓글 ${todo - todoNeg}개`, detail: 'AI 초안이 준비돼 있어요', href: '/inbox' });
+    const todoReviews = todo - todoComments;
+    if (todoReviews - todoNeg > 0) tasks.push({ id: 'reply', kind: 'reply', title: `답 안 한 리뷰 ${todoReviews - todoNeg}개`, detail: 'AI 초안이 준비돼 있어요', href: '/inbox' });
+    if (todoComments > 0) tasks.push({ id: 'reply_comment', kind: 'reply', title: `답 안 한 댓글 ${todoComments}개`, detail: '인스타 · 스레드 댓글에 답해 주세요', href: '/comments' });
     if (sub.status === 'past_due') tasks.push({ id: 'billing', kind: 'billing', title: '결제가 실패했어요', detail: '결제수단을 확인해 주세요', href: '/settings/billing' });
     const plan = await this.account.plan(store.ownerId);
     if (plan.sns && (!lastPost?.publishedAt || now - lastPost.publishedAt.getTime() > 7 * DAY))

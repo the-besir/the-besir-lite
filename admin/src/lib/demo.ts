@@ -1,7 +1,7 @@
 'use client';
 
 /** 운영자 콘솔 데모 데이터 (서버 없이 화면 확인용) */
-import { PLANS, type AdminConnection, type AdminOwner, type AdminSummary, type AiUsageRow, type ChannelKey, type ConnectionStatus, type JobRow, type Payment, type PlanKey, type SubscriptionStatus, type Worker } from '@lite/shared';
+import { PLANS, type AdminConnection, type AdminOwner, type AdminSummary, type AiUsageRow, type ChannelKey, type ConnectionStatus, type JobRow, type Payment, type PlanKey, type PostTemplate, type SubscriptionStatus, type ToneTemplate, type Worker } from '@lite/shared';
 import type { AdminApi } from './api';
 
 const D = 86_400_000;
@@ -93,6 +93,59 @@ const conns: AdminConnection[] = owners.flatMap((o, i) =>
       };
     }),
 );
+
+const tones: ToneTemplate[] = [
+  { id: 'tone1', name: '다정한 사장님', description: '따뜻하고 친근하게', guide: '단골에게 말하듯 따뜻하고 친근하게 쓴다. 손님이 말한 메뉴나 상황을 하나 짚어 고마움을 전하고, 다시 오시라는 말로 마무리한다. 2~4문장.', samples: ['맛있게 드셔 주셔서 정말 감사해요! 다음에 오시면 더 정성껏 준비할게요 :)'], emoji: true, active: true, order: 1 },
+  { id: 'tone2', name: '정중한 사장님', description: '깔끔하고 예의 바르게', guide: '존댓말로 정중하고 깔끔하게 쓴다. 과한 감탄사와 이모티콘은 쓰지 않는다. 감사 인사, 손님 말에 대한 답, 재방문 부탁 순서로 2~3문장.', samples: ['소중한 리뷰 남겨 주셔서 감사합니다. 말씀해 주신 부분 잘 새기겠습니다. 다음 방문도 기다리겠습니다.'], emoji: false, active: true, order: 2 },
+  { id: 'tone3', name: '밝은 사장님', description: '활기차고 유쾌하게', guide: '밝고 활기차게, 짧은 문장으로 쓴다. 느낌표와 이모티콘을 적당히 쓴다. 2~3문장.', samples: ['와 이렇게 좋은 리뷰라니요! 덕분에 오늘 하루 힘이 나요 😊 또 놀러 오세요!'], emoji: true, active: true, order: 3 },
+  { id: 'tone4', name: '차분한 사장님', description: '담백하고 차분하게', guide: '담백하고 차분하게, 꾸밈 없이 쓴다. 이모티콘은 쓰지 않는다. 1~3문장.', samples: ['방문해 주셔서 감사합니다. 늘 같은 맛으로 준비하겠습니다.'], emoji: false, active: true, order: 4 },
+];
+
+const posts: PostTemplate[] = [
+  {
+    id: 'pt1',
+    name: '오늘의 메뉴',
+    description: '큰 제목 + 아래 매장 이름 띠',
+    ratio: '4:5',
+    frameUrl: null,
+    kinds: ['image', 'video'],
+    active: true,
+    order: 1,
+    slots: [
+      { key: 'title', label: '제목', placeholder: '오늘의 메뉴', x: 0.08, y: 0.08, w: 0.84, size: 0.09, color: '#ffffff', align: 'center', weight: 900, background: null, maxLength: 16 },
+      { key: 'storeName', label: '매장 이름', placeholder: '매장 이름', x: 0.1, y: 0.88, w: 0.8, size: 0.045, color: '#ffffff', align: 'center', weight: 700, background: '#5b4cf0', maxLength: 20 },
+    ],
+  },
+  {
+    id: 'pt2',
+    name: '신메뉴 출시',
+    description: '왼쪽 위 딱지 + 아래 설명',
+    ratio: '1:1',
+    frameUrl: null,
+    kinds: ['image'],
+    active: true,
+    order: 2,
+    slots: [
+      { key: 'badge', label: '딱지', placeholder: 'NEW', x: 0.06, y: 0.06, w: 0.3, size: 0.05, color: '#1d2027', align: 'left', weight: 900, background: '#ffd84d', maxLength: 8 },
+      { key: 'menu', label: '메뉴 이름', placeholder: '바질 크림 파스타', x: 0.06, y: 0.78, w: 0.88, size: 0.07, color: '#ffffff', align: 'left', weight: 900, background: null, maxLength: 20 },
+      { key: 'storeName', label: '매장 이름', placeholder: '매장 이름', x: 0.06, y: 0.89, w: 0.88, size: 0.035, color: '#ffffff', align: 'left', weight: 400, background: null, maxLength: 20 },
+    ],
+  },
+  {
+    id: 'pt3',
+    name: '릴스 자막',
+    description: '세로 영상 가운데 아래 한 줄',
+    ratio: '9:16',
+    frameUrl: null,
+    kinds: ['video'],
+    active: false,
+    order: 3,
+    slots: [{ key: 'caption', label: '자막', placeholder: '지금 바로 만나 보세요', x: 0.1, y: 0.72, w: 0.8, size: 0.06, color: '#ffffff', align: 'center', weight: 700, background: '#00000099', maxLength: 30 }],
+  },
+];
+
+const byOrder = <T extends { order: number }>(a: T[]) => [...a].sort((x, y) => x.order - y.order);
+const newId = (p: string) => p + Math.random().toString(36).slice(2, 8);
 
 export const demo: AdminApi = {
   async summary() {
@@ -200,5 +253,43 @@ export const demo: AdminApi = {
     await sleep(200);
     return payments.filter((p) => !status || status === 'all' || p.status === status);
   },
+  async toneTemplates() {
+    await sleep(200);
+    return byOrder(tones);
+  },
+  async saveToneTemplate(id, v) {
+    await sleep(300);
+    const cur = id ? tones.find((t) => t.id === id) : undefined;
+    if (cur) return Object.assign(cur, v);
+    const t = { ...v, id: newId('tone') };
+    tones.push(t);
+    return t;
+  },
+  async deleteToneTemplate(id) {
+    await sleep(200);
+    const i = tones.findIndex((t) => t.id === id);
+    if (i >= 0) tones.splice(i, 1);
+  },
+  async postTemplates() {
+    await sleep(200);
+    return byOrder(posts);
+  },
+  async savePostTemplate(id, v) {
+    await sleep(300);
+    const cur = id ? posts.find((t) => t.id === id) : undefined;
+    if (cur) return Object.assign(cur, v);
+    const t = { ...v, id: newId('pt') };
+    posts.push(t);
+    return t;
+  },
+  async deletePostTemplate(id) {
+    await sleep(200);
+    const i = posts.findIndex((t) => t.id === id);
+    if (i >= 0) posts.splice(i, 1);
+  },
+  async upload(file) {
+    await sleep(300);
+    // 데모: 서버 없이 이 창에서만 보이는 주소
+    return { url: URL.createObjectURL(file), kind: file.type.startsWith('video/') ? 'video' : 'image' };
+  },
 };
-

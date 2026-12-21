@@ -23,7 +23,7 @@ export function InboxPreview() {
         ) : items.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-ink-3">답할 리뷰가 없어요 🎉</p>
         ) : (
-          items.map((it) => <InboxRow key={it.id} item={it} onClick={() => router.push(`/inbox?id=${it.id}`)} />)
+          items.map((it) => <InboxRow key={it.id} item={it} onClick={() => router.push(`${it.kind === 'comment' ? '/comments' : '/inbox'}?id=${it.id}`)} />)
         )}
       </div>
     </Card>

@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/shell';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
-import { invalidate } from '@/lib/query';
+import { invalidate, useQuery } from '@/lib/query';
 
 const STYLES: { value: ToneSettings['style']; label: string; sample: string }[] = [
   { value: 'friendly', label: '다정하게', sample: '찾아주셔서 감사해요! 다음에 오시면 더 맛있게 준비해 둘게요 😊' },
@@ -24,6 +24,7 @@ export default function TonePage() {
   const [newSample, setNewSample] = useState('');
   const [newBan, setNewBan] = useState('');
   const [saving, setSaving] = useState(false);
+  const tpls = useQuery('tone-templates', () => api.toneTemplates());
   const canAuto = me?.subscription.plan === 'pro' || me?.subscription.plan === 'plus' || me?.subscription.status === 'trialing';
 
   useEffect(() => {
@@ -49,19 +50,45 @@ export default function TonePage() {
       <PageHeader title="답글 말투" sub="AI 가 사장님처럼 쓰도록 알려 주세요" back="/settings" />
       <div className="flex flex-col gap-4">
         <Card className="p-5">
-          <h3 className="text-[15px] font-bold">말투</h3>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {STYLES.map((s) => (
-              <button key={s.value} onClick={() => set({ style: s.value })} className={cn('rounded-xl border p-3 text-left transition', t.style === s.value ? 'border-brand bg-brand-soft/60 ring-2 ring-brand/15' : 'border-line')}>
-                <span className="text-[14px] font-bold">{s.label}</span>
-                <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-ink-3">{s.sample}</span>
-              </button>
-            ))}
-          </div>
-          <div className="mt-4 flex items-center justify-between">
-            <span className="text-[14px] font-semibold">이모지 쓰기</span>
-            <Switch checked={t.emoji} onChange={(v) => set({ emoji: v })} label="이모지" />
-          </div>
+          <h3 className="text-[15px] font-bold">말투 템플릿</h3>
+          <p className="mt-1 text-[13px] text-ink-3">고른 말투로 리뷰 · 댓글 답글을 써요.</p>
+          {tpls.data?.length ? (
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {tpls.data.map((tp) => {
+                const on = t.templateId === tp.id;
+                return (
+                  <button
+                    key={tp.id}
+                    onClick={() => set({ templateId: tp.id })}
+                    className={cn('rounded-xl border p-3 text-left transition', on ? 'border-brand bg-brand-soft/60 ring-2 ring-brand/15' : 'border-line')}
+                    aria-pressed={on}
+                  >
+                    <span className="flex items-center gap-1.5 text-[14px] font-bold">
+                      {tp.name}
+                      {tp.emoji && <span className="text-xs font-medium text-ink-3">이모지</span>}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-ink-3">{tp.description}</span>
+                    {tp.samples[0] && <span className="mt-2 line-clamp-2 block rounded-lg bg-muted px-2.5 py-2 text-xs leading-relaxed text-ink-2">{tp.samples[0]}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {STYLES.map((s) => (
+                  <button key={s.value} onClick={() => set({ style: s.value, templateId: null })} className={cn('rounded-xl border p-3 text-left transition', t.style === s.value ? 'border-brand bg-brand-soft/60 ring-2 ring-brand/15' : 'border-line')}>
+                    <span className="text-[14px] font-bold">{s.label}</span>
+                    <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-ink-3">{s.sample}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="mt-4 flex items-center justify-between">
+                <span className="text-[14px] font-semibold">이모지 쓰기</span>
+                <Switch checked={t.emoji} onChange={(v) => set({ emoji: v })} label="이모지" />
+              </div>
+            </>
+          )}
         </Card>
 
         <Card className="p-5">
@@ -117,9 +144,9 @@ export default function TonePage() {
           <div className="flex items-center justify-between gap-4">
             <div>
               <h3 className="flex items-center gap-2 text-[15px] font-bold">
-                자동 답글 {!canAuto && <Badge tone="brand">프로</Badge>}
+                네이버 리뷰 자동 답글 {!canAuto && <Badge tone="brand">프로</Badge>}
               </h3>
-              <p className="mt-1 text-[13px] text-ink-3">별점 높은 긍정 리뷰만 정한 시간에 첫 번째 초안으로 달아요. 불만 리뷰는 항상 사장님이 확인해요.</p>
+              <p className="mt-1 text-[13px] leading-relaxed text-ink-3">AI 가 좋은 리뷰로 본 것에 고른 말투로 답글을 바로 달아요. 불만 · 아쉬운 리뷰는 리뷰함에 남겨 두고 사장님이 확인한 뒤 등록해요.</p>
             </div>
             <Switch checked={t.autoReply.enabled} disabled={!canAuto} onChange={(v) => set({ autoReply: { ...t.autoReply, enabled: v } })} label="자동 답글" />
           </div>
@@ -130,15 +157,28 @@ export default function TonePage() {
           )}
           {t.autoReply.enabled && (
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <Field label="최소 별점">
-                <select value={t.autoReply.minRating} onChange={(e) => set({ autoReply: { ...t.autoReply, minRating: Number(e.target.value) } })} className="h-12 w-full rounded-xl border border-line bg-card px-3 text-[15px]">
-                  <option value={5}>5점만</option>
-                  <option value={4}>4점 이상</option>
+              <Field label="언제 달까요">
+                <select
+                  value={t.autoReply.at === 'now' ? 'now' : 'time'}
+                  onChange={(e) => set({ autoReply: { ...t.autoReply, at: e.target.value === 'now' ? 'now' : '21:00' } })}
+                  className="h-12 w-full rounded-xl border border-line bg-card px-3 text-[15px]"
+                >
+                  <option value="now">리뷰가 오면 바로</option>
+                  <option value="time">하루 한 번 정한 시각에</option>
                 </select>
               </Field>
-              <Field label="등록 시각">
-                <Input type="time" value={t.autoReply.at} onChange={(e) => set({ autoReply: { ...t.autoReply, at: e.target.value } })} />
-              </Field>
+              {t.autoReply.at === 'now' ? (
+                <Field label="별점이 있는 리뷰는">
+                  <select value={t.autoReply.minRating} onChange={(e) => set({ autoReply: { ...t.autoReply, minRating: Number(e.target.value) } })} className="h-12 w-full rounded-xl border border-line bg-card px-3 text-[15px]">
+                    <option value={5}>5점만</option>
+                    <option value={4}>4점 이상</option>
+                  </select>
+                </Field>
+              ) : (
+                <Field label="등록 시각">
+                  <Input type="time" value={t.autoReply.at} onChange={(e) => set({ autoReply: { ...t.autoReply, at: e.target.value } })} />
+                </Field>
+              )}
             </div>
           )}
         </Card>

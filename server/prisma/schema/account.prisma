@@ -10,6 +10,10 @@ model User {
   name       String
   email      String?
   phone      String?
+  /// 성별 M · F (가입 필수)
+  gender     String?
+  /// 연령대 "20-29" 처럼 (가입 필수)
+  ageRange   String?
   avatarUrl  String?
   kakaoId    String?   @unique
   naverId    String?   @unique

@@ -5,10 +5,18 @@ import { INDUSTRY_LABEL } from '@lite/shared';
 import { CurrentUser } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { HomeService } from './home.service';
+import { NaverPlacesService } from './naver-places';
 import { searchPlaces } from './places';
 import { StoresService } from './stores.service';
 
 const INDUSTRIES = Object.keys(INDUSTRY_LABEL);
+
+class NaverConnectDto {
+  @IsString() @Length(1, 100) username!: string;
+  @IsString() @Length(1, 200) password!: string;
+  /** 다른 네이버 계정의 매장 더하기 */
+  @IsOptional() @IsBoolean() newStore?: boolean;
+}
 
 class CreateStoreDto {
   @IsString() @Length(1, 60) name!: string;
@@ -20,10 +28,13 @@ class CreateStoreDto {
 class AutoReplyDto {
   @IsOptional() @IsBoolean() enabled?: boolean;
   @IsOptional() @IsInt() @Min(1) @Max(5) minRating?: number;
-  @IsOptional() @Matches(/^\d{2}:\d{2}$/) at?: string;
+  /** HH:mm 또는 now(바로) */
+  @IsOptional() @Matches(/^(\d{2}:\d{2}|now)$/) at?: string;
 }
 
 class ToneDto {
+  /** 말투 템플릿 id (null 이면 고르지 않음) */
+  @IsOptional() @IsString() @MaxLength(60) templateId?: string | null;
   @IsOptional() @IsArray() @IsString({ each: true }) samples?: string[];
   @IsOptional() @IsIn(['friendly', 'polite', 'cheerful', 'calm']) style?: 'friendly' | 'polite' | 'cheerful' | 'calm';
   @IsOptional() @IsBoolean() emoji?: boolean;
@@ -45,7 +56,14 @@ export class StoresController {
   constructor(
     private readonly svc: StoresService,
     private readonly home: HomeService,
+    private readonly naver: NaverPlacesService,
   ) {}
+
+  /** 처음 연결: 스마트플레이스 네이버 계정 → 맥미니가 매장 목록을 읽어 매장을 만든다 (매장 등록 화면 없음) */
+  @Post('naver/connect')
+  naverConnect(@CurrentUser() u: AuthUser, @Body() d: NaverConnectDto) {
+    return this.naver.connect(u, d.username, d.password, d.newStore);
+  }
 
   @Get('stores')
   list(@CurrentUser() u: AuthUser) {

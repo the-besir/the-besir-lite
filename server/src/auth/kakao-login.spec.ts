@@ -40,16 +40,21 @@ describe('kakaoToProfile', () => {
           is_email_valid: true,
           is_email_verified: true,
           phone_number: '+82 10-1111-2222',
+          name: '김사장',
+          gender: 'female',
+          age_range: '30~39',
           profile: { nickname: '사장님', profile_image_url: 'https://k.kakaocdn.net/p.jpg', is_default_image: false },
         },
       }),
     ).toEqual({
       provider: 'kakao',
       id: '123',
-      name: '사장님',
+      name: '김사장',
       email: 'boss@example.co.kr',
       avatarUrl: 'https://k.kakaocdn.net/p.jpg',
       phone: '010-1111-2222',
+      gender: 'F',
+      ageRange: '30-39',
     });
   });
   it('drops unverified email and default image', () => {
@@ -61,7 +66,7 @@ describe('kakaoToProfile', () => {
     expect(p.avatarUrl).toBeNull();
   });
   it('works with only an id (no consent items)', () => {
-    expect(kakaoToProfile({ id: 7 })).toEqual({ provider: 'kakao', id: '7', name: null, email: null, avatarUrl: null, phone: null });
+    expect(kakaoToProfile({ id: 7 })).toEqual({ provider: 'kakao', id: '7', name: null, email: null, avatarUrl: null, phone: null, gender: null, ageRange: null });
   });
 });
 

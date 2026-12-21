@@ -23,7 +23,8 @@ export const DEFAULT_TONE: ToneSettings = {
   emoji: true,
   signature: '',
   bannedWords: [],
-  autoReply: { enabled: false, minRating: 4, at: '21:00' },
+  templateId: null,
+  autoReply: { enabled: true, minRating: 4, at: 'now' },
 };
 
 const STYLES = ['friendly', 'polite', 'cheerful', 'calm'] as const;
@@ -35,15 +36,17 @@ export function toneOf(v: unknown): ToneSettings {
   const strs = (x: unknown, n: number) =>
     (Array.isArray(x) ? x : []).map((s) => String(s).trim()).filter(Boolean).slice(0, n);
   return {
+    templateId: typeof o.templateId === 'string' && o.templateId ? o.templateId : null,
     samples: strs(o.samples, 5),
     style: STYLES.includes(o.style as (typeof STYLES)[number]) ? o.style! : 'friendly',
     emoji: o.emoji ?? true,
     signature: typeof o.signature === 'string' ? o.signature.slice(0, 60) : '',
     bannedWords: strs(o.bannedWords, 30),
     autoReply: {
-      enabled: !!ar.enabled,
+      // 네이버 리뷰 자동 답글은 기본으로 켠다 (사장님이 끌 수 있다)
+      enabled: ar.enabled ?? true,
       minRating: Math.min(5, Math.max(1, Number(ar.minRating) || 4)),
-      at: typeof ar.at === 'string' && /^\d{2}:\d{2}$/.test(ar.at) ? ar.at : '21:00',
+      at: ar.at === 'now' || (typeof ar.at === 'string' && /^\d{2}:\d{2}$/.test(ar.at)) ? ar.at : 'now',
     },
   };
 }
@@ -139,7 +142,13 @@ export function toPost(p: Post & { media: PostMedia[]; targets: PostTarget[] }):
     hashtags: p.hashtags,
     media: [...p.media]
       .sort((a, b) => a.order - b.order)
-      .map((m) => ({ url: m.url, kind: m.kind === 'video' ? 'video' : 'image' })),
+      .map((m) => ({
+        url: m.url,
+        kind: m.kind === 'video' ? 'video' : 'image',
+        sourceUrl: m.sourceUrl,
+        render: m.renderStatus === 'pending' || m.renderStatus === 'failed' ? m.renderStatus : 'done',
+      })),
+    templateId: p.templateId,
     channels: p.channels as PostChannel[],
     scheduledAt: p.scheduledAt?.toISOString() ?? null,
     status: p.status,

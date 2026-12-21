@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
-import { ArrayMaxSize, IsArray, IsIn, IsISO8601, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
-import type { PostChannel } from '@lite/shared';
+import { ArrayMaxSize, IsArray, IsIn, IsISO8601, IsObject, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
+import type { PostChannel, PostMediaInput } from '@lite/shared';
 import { CurrentUser } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { PostsService } from './posts.service';
@@ -17,16 +17,20 @@ class CreatePostDto {
   @IsOptional() @IsString() @MaxLength(500) memo?: string;
   @IsString() @MaxLength(2200) caption!: string;
   @IsOptional() @IsArray() @IsString({ each: true }) hashtags?: string[];
-  @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) media?: string[];
+  /** 주소 문자열 또는 { url, kind, sourceUrl, overlayUrl, ratio } (서비스에서 확인) */
+  @IsOptional() @IsArray() @ArrayMaxSize(10) media?: (string | PostMediaInput)[];
   @IsArray() @IsIn(CHS, { each: true }) channels!: PostChannel[];
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsISO8601() scheduledAt?: string | null;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsString() @MaxLength(60) templateId?: string | null;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsObject() templateTexts?: Record<string, string> | null;
 }
 
 class UpdatePostDto {
   @IsOptional() @IsString() @MaxLength(500) memo?: string;
   @IsOptional() @IsString() @MaxLength(2200) caption?: string;
   @IsOptional() @IsArray() @IsString({ each: true }) hashtags?: string[];
-  @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) media?: string[];
+  /** 주소 문자열 또는 { url, kind, sourceUrl, overlayUrl, ratio } (서비스에서 확인) */
+  @IsOptional() @IsArray() @ArrayMaxSize(10) media?: (string | PostMediaInput)[];
   @IsOptional() @IsArray() @IsIn(CHS, { each: true }) channels?: PostChannel[];
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsISO8601() scheduledAt?: string | null;
 }

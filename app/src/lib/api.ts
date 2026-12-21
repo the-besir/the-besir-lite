@@ -20,8 +20,12 @@ import type {
   PlanKey,
   Post,
   PostChannel,
+  PostMediaInput,
+  PostTemplate,
+  ProfileInput,
   Store,
   Subscription,
+  ToneTemplate,
 } from '@lite/shared';
 import { demoApi } from './demo';
 
@@ -36,13 +40,20 @@ export interface NewPost {
   memo: string;
   caption: string;
   hashtags: string[];
-  media: { url: string; kind: 'image' | 'video' }[];
+  media: PostMediaInput[];
   channels: PostChannel[];
   scheduledAt: string | null;
+  templateId?: string | null;
+  templateTexts?: Record<string, string> | null;
 }
 
 export interface Api {
   me(): Promise<Me>;
+  saveProfile(v: ProfileInput): Promise<Me>;
+  /** 처음 연결: 스마트플레이스 네이버 계정 → 맥미니가 매장 목록을 읽어 매장을 만든다 */
+  naverConnect(v: { username: string; password: string; newStore?: boolean }): Promise<{ store: Store; connection: Connection }>;
+  toneTemplates(): Promise<ToneTemplate[]>;
+  postTemplates(): Promise<PostTemplate[]>;
   stores(): Promise<Store[]>;
   searchPlaces(q: string): Promise<PlaceHit[]>;
   createStore(v: { name: string; industry: Industry; address: string; placeId: string | null }): Promise<Store>;
@@ -53,7 +64,8 @@ export interface Api {
   reply(itemId: string, body: string): Promise<InboxItem>;
   redraft(itemId: string, hint?: string): Promise<AiJobState>;
   bulkReply(storeId: string, ids: string[]): Promise<{ queued: number }>;
-  upload(file: File): Promise<{ url: string; kind: 'image' | 'video' }>;
+  /** 저장소에 바로 올리기 (S3 presigned). 안 되면 서버로 (100MB 까지) */
+  upload(file: Blob, name?: string): Promise<{ url: string; kind: 'image' | 'video' }>;
   captions(storeId: string, v: { memo: string; media: string[]; channels: PostChannel[] }): Promise<AiJobState<CaptionDraft[]>>;
   aiJob<T>(id: string): Promise<AiJobState<T>>;
   posts(storeId: string): Promise<Post[]>;
@@ -106,6 +118,10 @@ const qs = (o: Record<string, string | number | undefined>) =>
 
 const serverApi: Api = {
   me: () => call('GET', '/me'),
+  saveProfile: (v) => call('PUT', '/me/profile', v),
+  naverConnect: (v) => call('POST', '/naver/connect', v),
+  toneTemplates: () => call('GET', '/templates/tone'),
+  postTemplates: () => call('GET', '/templates/post'),
   stores: () => call('GET', '/stores'),
   searchPlaces: (q) => call('GET', `/places/search${qs({ q })}`),
   createStore: (v) => call('POST', '/stores', v),
@@ -116,9 +132,17 @@ const serverApi: Api = {
   reply: (itemId, body) => call('POST', `/inbox/${itemId}/reply`, { body }),
   redraft: (itemId, hint) => call('POST', `/inbox/${itemId}/redraft`, { hint }),
   bulkReply: (id, ids) => call('POST', `/stores/${id}/inbox/bulk-reply`, { ids }),
-  upload: (file) => {
+  upload: async (file, name) => {
+    const mime = file.type || 'application/octet-stream';
+    // 1) 저장소에 바로 (Vercel 중계는 4.5MB 로 막혀서 큰 영상은 이 길로만)
+    const p = await call<{ uploadUrl: string | null; key?: string; headers?: Record<string, string> }>('POST', '/files/presign', { mime, size: file.size }).catch(() => null);
+    if (p?.uploadUrl && p.key) {
+      const r = await fetch(p.uploadUrl, { method: 'PUT', headers: p.headers, body: file }).catch(() => null);
+      if (r?.ok) return call('POST', '/files/complete', { key: p.key, mime, size: file.size });
+    }
+    // 2) 서버로 (로컬 저장 · 저장소 CORS 가 막혔을 때)
     const f = new FormData();
-    f.append('file', file);
+    f.append('file', file, name ?? (file instanceof File ? file.name : 'upload'));
     return call('POST', '/files', f);
   },
   captions: (id, v) => call('POST', `/stores/${id}/captions`, v),

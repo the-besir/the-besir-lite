@@ -1,7 +1,7 @@
 # Cloudtype 배포용. 빌드 컨텍스트는 레포 루트(the-besir-lite)다.
 #   docker build -f server/Dockerfile .
 FROM node:22-slim
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates ffmpeg && rm -rf /var/lib/apt/lists/*
 RUN corepack enable
 WORKDIR /repo
 COPY . .

@@ -1,7 +1,7 @@
 'use client';
 
 /** 운영자 콘솔 API (docs/API.md '운영자'). NEXT_PUBLIC_API_MODE=server 가 아니면 데모 데이터 */
-import type { AdminConnection, AdminOwner, AdminSummary, AiUsageRow, Connection, JobRow, Payment, PlanKey, Store, SubscriptionStatus, Worker } from '@lite/shared';
+import type { AdminConnection, AdminOwner, AdminSummary, AiUsageRow, Connection, JobRow, Payment, PlanKey, PostTemplate, Store, SubscriptionStatus, ToneTemplate, Worker } from '@lite/shared';
 import { demo } from './demo';
 
 export interface OwnerDetail {
@@ -24,16 +24,41 @@ export interface AdminApi {
   retryJob(id: string): Promise<void>;
   aiUsage(days: number): Promise<AiUsageRow[]>;
   payments(status?: string): Promise<Payment[]>;
+  toneTemplates(): Promise<ToneTemplate[]>;
+  saveToneTemplate(id: string | null, v: ToneTemplateInput): Promise<ToneTemplate>;
+  deleteToneTemplate(id: string): Promise<void>;
+  postTemplates(): Promise<PostTemplate[]>;
+  savePostTemplate(id: string | null, v: PostTemplateInput): Promise<PostTemplate>;
+  deletePostTemplate(id: string): Promise<void>;
+  /** 틀 PNG 같은 파일 올리기 (서버 저장소) */
+  upload(file: File): Promise<{ url: string; kind: 'image' | 'video' }>;
 }
+
+export type ToneTemplateInput = Omit<ToneTemplate, 'id'>;
+export type PostTemplateInput = Omit<PostTemplate, 'id'>;
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const r = await fetch(`/api${path}`, { method, headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  await check(r);
+  return r.status === 204 ? (undefined as T) : ((await r.json()) as T);
+}
+
+async function check(r: Response) {
   if (r.status === 401 || r.status === 403) location.href = '/login';
   if (!r.ok) {
-    const j = (await r.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(j?.message ?? '요청에 실패했어요');
+    const j = (await r.json().catch(() => null)) as { message?: string | string[] } | null;
+    const m = Array.isArray(j?.message) ? j.message[0] : j?.message;
+    throw new Error(m ?? '요청에 실패했어요');
   }
-  return r.status === 204 ? (undefined as T) : ((await r.json()) as T);
+}
+
+/** 파일 올리기 (multipart). call() 은 JSON 으로만 보내서 따로 */
+async function sendFile<T>(path: string, file: File): Promise<T> {
+  const fd = new FormData();
+  fd.append('file', file);
+  const r = await fetch(`/api${path}`, { method: 'POST', body: fd, cache: 'no-store' });
+  await check(r);
+  return (await r.json()) as T;
 }
 
 const qs = (o: Record<string, string | number | undefined>) =>
@@ -52,6 +77,13 @@ const server: AdminApi = {
   retryJob: (id) => call('POST', `/admin/jobs/${id}/retry`),
   aiUsage: (days) => call('GET', `/admin/ai-usage${qs({ days })}`),
   payments: (status) => call('GET', `/admin/payments${qs({ status })}`),
+  toneTemplates: () => call('GET', '/admin/templates/tone'),
+  saveToneTemplate: (id, v) => (id ? call('PATCH', `/admin/templates/tone/${id}`, v) : call('POST', '/admin/templates/tone', v)),
+  deleteToneTemplate: (id) => call('DELETE', `/admin/templates/tone/${id}`),
+  postTemplates: () => call('GET', '/admin/templates/post'),
+  savePostTemplate: (id, v) => (id ? call('PATCH', `/admin/templates/post/${id}`, v) : call('POST', '/admin/templates/post', v)),
+  deletePostTemplate: (id) => call('DELETE', `/admin/templates/post/${id}`),
+  upload: (file) => sendFile('/files', file),
 };
 
 export const isDemo = process.env.NEXT_PUBLIC_API_MODE !== 'server';

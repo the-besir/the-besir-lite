@@ -3,6 +3,7 @@ export * from './overlay';
 export * from './channel';
 export * from './charts';
 export * from './brand';
+export * from './template-canvas';
 
 export const SENTIMENT_COLOR = {
   pos: 'var(--c-viz-pos)',

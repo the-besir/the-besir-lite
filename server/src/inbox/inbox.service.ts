@@ -31,6 +31,7 @@ export class InboxService {
     const where: Prisma.InboxItemWhereInput = { storeId };
     if (q.status === 'todo' || !q.status) where.replyStatus = { in: [...TODO] };
     else if (q.status === 'done') where.replyStatus = { in: [...DONE] };
+    if (q.kind === 'review' || q.kind === 'comment') where.kind = q.kind;
     if (q.channel && q.channel !== 'all') where.channel = q.channel;
     if (q.sentiment && q.sentiment !== 'all') where.aiSentiment = q.sentiment;
     if (q.q?.trim())
@@ -46,12 +47,19 @@ export class InboxService {
   }
 
   async counts(storeId: string): Promise<InboxCounts> {
-    const [todo, neg, by] = await Promise.all([
+    const [todo, neg, by, kinds] = await Promise.all([
       this.prisma.inboxItem.count({ where: { storeId, replyStatus: { in: [...TODO] } } }),
       this.prisma.inboxItem.count({ where: { storeId, replyStatus: { in: [...TODO] }, aiSentiment: 'neg' } }),
       this.prisma.inboxItem.groupBy({ by: ['channel'], where: { storeId, replyStatus: { in: [...TODO] } }, _count: { _all: true } }),
+      this.prisma.inboxItem.groupBy({ by: ['kind'], where: { storeId, replyStatus: { in: [...TODO] } }, _count: { _all: true } }),
     ]);
-    return { todo, neg, byChannel: Object.fromEntries(by.map((r) => [r.channel as InboxChannel, r._count._all])) };
+    const k = (x: string) => kinds.find((r) => r.kind === x)?._count._all ?? 0;
+    return {
+      todo,
+      neg,
+      byKind: { review: k('review'), comment: k('comment') },
+      byChannel: Object.fromEntries(by.map((r) => [r.channel as InboxChannel, r._count._all])),
+    };
   }
 
   /** 길이 확인 (채널 규칙) */

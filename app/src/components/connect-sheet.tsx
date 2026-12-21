@@ -11,7 +11,27 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { invalidate } from '@/lib/query';
 
-export function ConnectSheet({ storeId, channel, existing, open, onClose }: { storeId: string; channel: ChannelKey; existing?: Connection; open: boolean; onClose: () => void }) {
+/**
+ * start 를 주면 api.connect 대신 그걸 부른다 (처음 연결: 매장 없이 네이버 계정으로 매장 만들기).
+ * onConnected: 연결되면 한 번 (처음 연결 화면이 홈으로 넘어갈 때)
+ */
+export function ConnectSheet({
+  storeId,
+  channel,
+  existing,
+  open,
+  onClose,
+  start: startOverride,
+  onConnected,
+}: {
+  storeId: string;
+  channel: ChannelKey;
+  existing?: Connection;
+  open: boolean;
+  onClose: () => void;
+  start?: (v: { username: string; password: string }) => Promise<Connection>;
+  onConnected?: (c: Connection) => void;
+}) {
   const toast = useToast();
   const meta = CHANNELS[channel];
   const [step, setStep] = useState<'form' | 'wait'>('form');
@@ -38,17 +58,19 @@ export function ConnectSheet({ storeId, channel, existing, open, onClose }: { st
       const c = await api.connection(conn.id);
       setConn(c);
       if (c.status === 'connected') {
-        invalidate(`conns:${storeId}`);
-        invalidate(`home:${storeId}`);
+        invalidate(`conns:${c.storeId}`);
+        invalidate(`home:${c.storeId}`);
+        invalidate('stores');
+        onConnected?.(c);
       }
     }, 2000);
     return () => clearInterval(t);
-  }, [step, conn, storeId]);
+  }, [step, conn, onConnected]);
 
   async function start() {
     setBusy(true);
     try {
-      const c = await api.connect(storeId, channel, { username, password });
+      const c = startOverride ? await startOverride({ username, password }) : await api.connect(storeId, channel, { username, password });
       setConn(c);
       setStep('wait');
     } catch (e) {
@@ -114,7 +136,9 @@ export function ConnectSheet({ storeId, channel, existing, open, onClose }: { st
                 <CheckCircle2 className="size-9" />
               </div>
               <p className="mt-4 text-[18px] font-bold">연결됐어요!</p>
-              <p className="mt-1 text-sm text-ink-3">리뷰를 가져오는 중이에요. 몇 분 뒤 리뷰 탭에서 확인하세요.</p>
+              <p className="mt-1 text-sm text-ink-3">
+                {channel === 'naver' ? '이 계정의 매장을 불러오고 리뷰를 가져오는 중이에요. 몇 분 뒤 리뷰함에서 확인하세요.' : '리뷰를 가져오는 중이에요. 몇 분 뒤 리뷰함에서 확인하세요.'}
+              </p>
               <Button size="lg" block className="mt-6" onClick={onClose}>
                 확인
               </Button>

@@ -5,6 +5,7 @@ import { AiPlanner } from '../ai/ai-planner.service';
 import { decryptField, encryptField, tryDecrypt } from '../common/crypto';
 import { dbDate, kstDate } from '../common/kst';
 import { profileOf } from '../core/connection-ops.service';
+import { NaverPlacesService, parsePlaces } from '../stores/naver-places';
 import { StorageService } from '../files/storage.service';
 import { JobsService } from '../jobs/jobs.service';
 import {
@@ -36,6 +37,7 @@ export class CollectorService {
     private readonly notes: NotificationsService,
     private readonly planner: AiPlanner,
     private readonly storage: StorageService,
+    private readonly places: NaverPlacesService,
   ) {}
 
   async heartbeat(w: Worker, d: {
@@ -155,17 +157,19 @@ export class CollectorService {
       const c = await this.prisma.connection.update({
         where: { id: j.connectionId },
         data: { status: 'connected', error: null, challenge: Prisma.DbNull, nextCollectAt: new Date() },
+        include: { store: true },
       });
+      // 네이버: 그 계정이 관리하는 매장들을 매장으로 (매장 등록 화면 없이)
+      const sync = c.channel === 'naver' ? await this.places.sync(c, parsePlaces(result)) : null;
       // 연결되면 바로 리뷰를 읽는다
       const k = kindFor(c.channel as ChannelKey, 'reviews');
       if (k)
-        await this.jobs.enqueue(k, { since: null }, {
-          connectionId: c.id,
-          storeId: c.storeId,
-          priority: 3,
-          dedupeKey: `reviews:${c.id}`,
-        });
-      return {};
+        for (const id of sync?.touched ?? [c.id]) {
+          const cc = id === c.id ? c : await this.prisma.connection.findUnique({ where: { id } });
+          if (cc)
+            await this.jobs.enqueue(k, { since: null }, { connectionId: cc.id, storeId: cc.storeId, priority: 3, dedupeKey: `reviews:${cc.id}` });
+        }
+      return sync ? { places: (result.places as unknown[] | undefined)?.length ?? 0, created: sync.created, skipped: sync.skipped } : {};
     }
     if (isReviewsKind(j.kind)) {
       const storeId = (p.storeId as string | undefined) ?? j.storeId;

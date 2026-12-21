@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Activity, Bot, Cable, CreditCard, LayoutDashboard, LogOut, Menu, Server, Users, X } from 'lucide-react';
+import { Activity, Bot, Cable, CreditCard, LayoutDashboard, LayoutTemplate, LogOut, Menu, Server, Users, X } from 'lucide-react';
 import { cn } from '@lite/ui';
 import { Logo } from './logo';
 import { isDemo } from '@/lib/api';
@@ -14,6 +14,7 @@ const NAV = [
   { href: '/billing', label: '구독 · 결제', icon: CreditCard },
   { href: '/workers', label: '맥미니', icon: Server },
   { href: '/connections', label: '연결 상태', icon: Cable },
+  { href: '/templates', label: '템플릿', icon: LayoutTemplate },
   { href: '/jobs', label: '작업', icon: Activity },
   { href: '/ai', label: 'AI 사용량', icon: Bot },
 ];

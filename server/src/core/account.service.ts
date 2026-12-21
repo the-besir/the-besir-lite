@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import type { Me, Subscription as SubView } from '@lite/shared';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import type { AgeRange, Gender, Me, ProfileInput, Subscription as SubView } from '@lite/shared';
+import { phoneOf } from '../auth/oauth-providers';
 import type { Subscription } from '@prisma/client';
 import { effectivePlan } from '../billing/limits';
 import { kstMonthStart } from '../common/kst';
@@ -78,7 +79,27 @@ export class AccountService {
       email: u.email,
       role: u.role,
       avatarUrl: u.avatarUrl,
+      phone: u.phone,
+      gender: (u.gender as Gender | null) ?? null,
+      ageRange: (u.ageRange as AgeRange | null) ?? null,
+      profileComplete: profileComplete(u),
       subscription: await this.subscriptionView(u.id),
     };
   }
+
+  /** 가입 정보 (이름 · 성별 · 연령대 · 연락처) 저장 */
+  async updateProfile(userId: string, d: ProfileInput): Promise<Me> {
+    const name = d.name.trim();
+    const phone = phoneOf(d.phone);
+    if (!name) throw new BadRequestException('이름을 적어 주세요.');
+    if (!phone || !/^01\d-\d{3,4}-\d{4}$/.test(phone)) throw new BadRequestException('휴대폰 번호를 확인해 주세요.');
+    await this.prisma.user.update({ where: { id: userId }, data: { name: name.slice(0, 40), gender: d.gender, ageRange: d.ageRange, phone } });
+    return this.me(userId);
+  }
+}
+
+/** 운영자는 가입 정보가 없어도 된다 */
+export function profileComplete(u: { role: string; name: string; gender: string | null; ageRange: string | null; phone: string | null }) {
+  if (u.role !== 'OWNER') return true;
+  return !!(u.name?.trim() && u.name !== '사장님' && u.gender && u.ageRange && u.phone);
 }

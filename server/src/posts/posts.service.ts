@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
-import type { PostChannel } from '@lite/shared';
+import type { PostChannel, PostMediaInput, TemplateRatio } from '@lite/shared';
 import type { Post, PostMedia, PostStatus, PostTarget } from '@prisma/client';
 import { AiQueue } from '../ai/ai-queue.service';
 import type { AuthUser } from '../auth/auth.types';
@@ -9,7 +9,9 @@ import { AccountService } from '../core/account.service';
 import { MetaClient, type PubMedia } from '../meta/meta.client';
 import { SnsService } from '../meta/sns.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { isRatio } from '../templates/templates';
 import { toPost } from '../views/views';
+import { VideoRenderer } from './video-render';
 
 const CHS: PostChannel[] = ['ig', 'reel', 'story', 'th'];
 type Full = Post & { media: PostMedia[]; targets: PostTarget[] };
@@ -21,6 +23,29 @@ export function captionFor(ch: PostChannel, caption: string, hashtags: string[])
   const tags = hashtags.map((h) => `#${h.replace(/^#+/, '')}`).join(' ');
   const full = tags ? `${caption.trim()}\n\n${tags}` : caption.trim();
   return ch === 'th' ? full.slice(0, 500) : full.slice(0, 2200);
+}
+
+export type MediaIn = string | PostMediaInput;
+
+/** 게시글 파일 → PostMedia 줄. 틀(overlayUrl)이 붙은 영상은 올리기 전에 서버가 입힌다(pending) */
+export function mediaRows(L: MediaIn[] = []) {
+  const out: { url: string; kind: 'image' | 'video'; order: number; sourceUrl: string | null; overlayUrl: string | null; ratio: string | null; renderStatus: string }[] = [];
+  for (const m of L.slice(0, 10)) {
+    const o: PostMediaInput = typeof m === 'string' ? { url: m } : m;
+    if (!o || typeof o.url !== 'string' || !/^https?:\/\//.test(o.url)) throw new BadRequestException('사진 · 영상 주소가 올바르지 않아요.');
+    const kind: 'image' | 'video' = o.kind === 'video' || o.kind === 'image' ? o.kind : isVideo(o.url) ? 'video' : 'image';
+    const pending = kind === 'video' && typeof o.overlayUrl === 'string' && !!o.overlayUrl && isRatio(o.ratio);
+    out.push({
+      url: o.url,
+      kind,
+      order: out.length,
+      sourceUrl: typeof o.sourceUrl === 'string' ? o.sourceUrl : null,
+      overlayUrl: pending ? o.overlayUrl! : null,
+      ratio: isRatio(o.ratio) ? o.ratio : null,
+      renderStatus: pending ? 'pending' : 'done',
+    });
+  }
+  return out;
 }
 
 export function aggregateStatus(targets: { status: string }[]): PostStatus {
@@ -42,6 +67,7 @@ export class PostsService {
     private readonly ai: AiQueue,
     private readonly meta: MetaClient,
     private readonly sns: SnsService,
+    private readonly video: VideoRenderer,
   ) {}
 
   /** AI 게시글 3안 (사람이 기다림) */
@@ -69,7 +95,16 @@ export class PostsService {
   async create(
     u: AuthUser,
     storeId: string,
-    d: { memo?: string; caption: string; hashtags?: string[]; media?: string[]; channels: PostChannel[]; scheduledAt?: string | null },
+    d: {
+      memo?: string;
+      caption: string;
+      hashtags?: string[];
+      media?: MediaIn[];
+      channels: PostChannel[];
+      scheduledAt?: string | null;
+      templateId?: string | null;
+      templateTexts?: Record<string, string> | null;
+    },
   ) {
     const store = await this.access.store(u, storeId);
     const plan = await this.account.plan(store.ownerId);
@@ -79,7 +114,7 @@ export class PostsService {
     const at = d.scheduledAt ? new Date(d.scheduledAt) : null;
     if (at && !Number.isFinite(at.getTime())) throw new BadRequestException('예약 시각이 올바르지 않아요.');
     const hashtags = (d.hashtags ?? []).map((h) => h.replace(/^#+/, '').trim()).filter(Boolean).slice(0, 30);
-    const media = (d.media ?? []).slice(0, 10);
+    const media = mediaRows(d.media);
     const p = await this.prisma.post.create({
       data: {
         storeId,
@@ -88,8 +123,10 @@ export class PostsService {
         hashtags,
         channels,
         scheduledAt: at,
+        templateId: d.templateId ?? null,
+        templateTexts: d.templateTexts ?? undefined,
         status: at && at.getTime() > Date.now() ? 'scheduled' : 'publishing',
-        media: { create: media.map((url, i) => ({ url, kind: isVideo(url) ? 'video' : 'image', order: i })) },
+        media: { create: media },
         targets: { create: channels.map((ch) => ({ channel: ch, caption: captionFor(ch, d.caption, hashtags) })) },
       },
       include: INC,
@@ -102,7 +139,7 @@ export class PostsService {
   async update(
     u: AuthUser,
     id: string,
-    d: { memo?: string; caption?: string; hashtags?: string[]; channels?: PostChannel[]; scheduledAt?: string | null; media?: string[] },
+    d: { memo?: string; caption?: string; hashtags?: string[]; channels?: PostChannel[]; scheduledAt?: string | null; media?: MediaIn[] },
   ) {
     const { post } = await this.access.post(u, id);
     if (!['draft', 'scheduled'].includes(post.status)) throw new BadRequestException('이미 올렸거나 올리는 중이에요.');
@@ -115,7 +152,7 @@ export class PostsService {
         ? [
             this.prisma.postMedia.deleteMany({ where: { postId: id } }),
             this.prisma.postMedia.createMany({
-              data: d.media.slice(0, 10).map((url, i) => ({ postId: id, url, kind: isVideo(url) ? 'video' : 'image', order: i })),
+              data: mediaRows(d.media).map((m) => ({ ...m, postId: id })),
             }),
           ]
         : []),
@@ -175,6 +212,7 @@ export class PostsService {
     try {
       const p = (await this.prisma.post.findUnique({ where: { id }, include: INC })) as Full | null;
       if (!p || p.status !== 'publishing') return;
+      if (!(await this.renderPending(p))) return;
       const media: PubMedia[] = [...p.media].sort((a, b) => a.order - b.order).map((m) => ({ url: m.url, video: m.kind === 'video' }));
       const ig = await this.sns.connectionFor(p.storeId, 'ig');
       const th = await this.sns.connectionFor(p.storeId, 'th');
@@ -214,6 +252,32 @@ export class PostsService {
     } finally {
       this.running.delete(id);
     }
+  }
+
+  /** 템플릿을 입힐 영상이 있으면 먼저 만든다. 실패하면 게시글을 실패로 두고 false */
+  private async renderPending(p: Full): Promise<boolean> {
+    for (const m of p.media.filter((x) => x.renderStatus === 'pending')) {
+      try {
+        const url = await this.video.render({ source: m.url, overlay: m.overlayUrl!, ratio: m.ratio as TemplateRatio });
+        await this.prisma.postMedia.update({
+          where: { id: m.id },
+          data: { url, sourceUrl: m.sourceUrl ?? m.url, renderStatus: 'done', renderError: null },
+        });
+        m.url = url;
+        m.renderStatus = 'done';
+      } catch (e) {
+        const msg = (e as Error).message.slice(0, 300);
+        this.logger.warn(`영상 입히기 실패 ${p.id}: ${msg}`);
+        await this.prisma.postMedia.update({ where: { id: m.id }, data: { renderStatus: 'failed', renderError: msg } });
+        await this.prisma.postTarget.updateMany({
+          where: { postId: p.id, status: 'pending' },
+          data: { status: 'failed', error: `영상에 템플릿을 입히지 못했어요. ${msg}` },
+        });
+        await this.prisma.post.update({ where: { id: p.id }, data: { status: 'failed' } });
+        return false;
+      }
+    }
+    return true;
   }
 }
 

@@ -99,9 +99,13 @@ describe('자동 답글 대상', () => {
     expect(autoReplyEligible(item({ replyStatus: 'posted' }), tone())).toBe(false);
     expect(autoReplyEligible(item({}), tone(false))).toBe(false);
   });
-  it('별점 없는 글은 댓글일 때만 (긍정)', () => {
+  it('별점 없는 글도 긍정이면 (네이버 방문자 리뷰는 별점이 없는 경우가 많다)', () => {
     expect(autoReplyEligible(item({ rating: null, kind: 'comment' }), tone())).toBe(true);
-    expect(autoReplyEligible(item({ rating: null, kind: 'review' }), tone())).toBe(false);
+    expect(autoReplyEligible(item({ rating: null, kind: 'review' }), tone())).toBe(true);
+    expect(autoReplyEligible(item({ rating: null, kind: 'review', aiSentiment: 'mix' }), tone())).toBe(false);
+  });
+  it('now 는 루틴마다 바로', () => {
+    expect(autoReplyDue('now', '03:17')).toBe(true);
   });
   it('정한 시각이 이번 10분 칸에 있을 때', () => {
     expect(autoReplyDue('21:00', '21:00')).toBe(true);

@@ -106,7 +106,8 @@ export function nextRetryAt(dueAt: Date, failures: number): Date | null {
   return d == null ? null : new Date(dueAt.getTime() + d * 86_400_000);
 }
 
-/** 자동 답글 대상: 긍정 + 별점이 기준 이상(별점 없는 댓글은 긍정만), 아직 답 안 함, 초안 있음 */
+/** 자동 답글 대상: AI 가 긍정으로 본 것 + 별점이 있으면 기준 이상, 아직 답 안 함, 초안 있음.
+ * 네이버 방문자 리뷰는 별점이 없는 경우가 많아 긍정이면 된다. 부정 · 아쉬움 · 중립은 늘 사장님이 확인 */
 export function autoReplyEligible(
   item: { aiSentiment: string | null; rating: number | null; kind: string; replyStatus: string; drafts: string[] },
   tone: Pick<ToneSettings, 'autoReply'>,
@@ -114,12 +115,14 @@ export function autoReplyEligible(
   if (!tone.autoReply?.enabled) return false;
   if ((item.aiSentiment as Sentiment | null) !== 'pos') return false;
   if (item.replyStatus !== 'ready' || !item.drafts.length) return false;
-  if (item.rating == null) return item.kind === 'comment';
+  if (item.rating == null) return true;
   return item.rating >= (tone.autoReply.minRating ?? 4);
 }
 
 /** 자동 답글 시각이 됐는지: 설정 'HH:mm' 이 이번 루틴 칸(slotMin 분) 안 */
 export function autoReplyDue(at: string, nowHm: string, slotMin = 10): boolean {
+  // 'now': 시각을 정하지 않고 루틴마다(10분) 바로
+  if (at === 'now') return true;
   const toMin = (s: string) => {
     const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim());
     return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;

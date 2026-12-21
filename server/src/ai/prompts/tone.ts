@@ -9,15 +9,24 @@ const STYLE: Record<ToneSettings['style'], string> = {
 
 export const industryName = (i: string) => INDUSTRY_LABEL[i as Industry] ?? '음식점';
 
-/** 매장 말투 설정 → 지시문 줄 */
-export function toneLines(t: ToneSettings): string[] {
+/** 운영자가 등록한 말투 템플릿 (매장이 고른 것) */
+export interface ToneTpl {
+  name: string;
+  guide: string;
+  samples: string[];
+  emoji: boolean;
+}
+
+/** 매장 말투 설정 (+ 고른 말투 템플릿) → 지시문 줄. 템플릿이 있으면 말투 · 이모지는 템플릿을 따른다 */
+export function toneLines(t: ToneSettings, tpl?: ToneTpl | null): string[] {
+  const samples = [...(tpl?.samples ?? []), ...t.samples].slice(0, 6);
   return [
-    `- 말투: ${STYLE[t.style]}. 한국어 존댓말.`,
-    t.emoji ? '- 이모지는 0~2개.' : '- 이모지를 쓰지 않는다.',
+    tpl ? `- 말투 (${tpl.name}): ${tpl.guide.slice(0, 600)} 한국어 존댓말.` : `- 말투: ${STYLE[t.style]}. 한국어 존댓말.`,
+    (tpl ? tpl.emoji : t.emoji) ? '- 이모지는 0~2개.' : '- 이모지를 쓰지 않는다.',
     t.signature ? `- 답글 끝에 서명 문구를 붙인다: "${t.signature}"` : '',
     t.bannedWords.length ? `- 이 낱말은 절대 쓰지 않는다: ${t.bannedWords.join(', ')}` : '',
-    t.samples.length
-      ? `- 사장님이 직접 쓴 답글 예시(말투만 참고, 문장을 베끼지 않는다):\n${t.samples.map((s) => `  · ${s.slice(0, 200)}`).join('\n')}`
+    samples.length
+      ? `- 답글 예시(말투만 참고, 문장을 베끼지 않는다):\n${samples.map((s) => `  · ${s.slice(0, 200)}`).join('\n')}`
       : '',
   ].filter(Boolean);
 }

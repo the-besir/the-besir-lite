@@ -136,6 +136,9 @@ model Post {
   /// PostChannel: ig · reel · story · th
   channels    String[]  @default([])
   scheduledAt DateTime?
+  /// 입힌 게시글 템플릿과 글자 자리 값 { [key]: text }
+  templateId  String?
+  templateTexts Json?
   status      PostStatus @default(draft)
   stats       Json?
   publishedAt DateTime?
@@ -153,9 +156,19 @@ model PostMedia {
   id     String @id @default(uuid(7))
   postId String
   post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  /// 올릴 파일 (템플릿을 입힌 결과). 영상은 입히기 전까지 원본 주소
   url    String
   kind   String @default("image")
   order  Int    @default(0)
+  /// 사장님이 올린 원본
+  sourceUrl    String?
+  /// 영상에 얹을 틀 + 글자 (PNG, 앱에서 그림)
+  overlayUrl   String?
+  /// 1:1 · 4:5 · 9:16
+  ratio        String?
+  /// 영상 입히기: done · pending · failed
+  renderStatus String @default("done")
+  renderError  String?
 
   @@index([postId])
 }
@@ -203,4 +216,43 @@ model Report {
   createdAt DateTime @default(now())
 
   @@unique([storeId, week])
+}
+
+/// 말투 템플릿 (운영자가 등록, 사장님이 매장 말투로 고른다)
+model ToneTemplate {
+  id          String   @id @default(uuid(7))
+  name        String
+  description String   @default("")
+  /// AI 에게 주는 말투 지침
+  guide       String
+  /// 예시 답글
+  samples     String[] @default([])
+  emoji       Boolean  @default(false)
+  active      Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([active, order])
+}
+
+/// 게시글 템플릿: 틀 PNG + 글자 자리. 사장님 사진 · 영상에 입혀 올린다
+model PostTemplate {
+  id          String   @id @default(uuid(7))
+  name        String
+  description String   @default("")
+  /// 1:1 · 4:5 · 9:16
+  ratio       String   @default("1:1")
+  /// 투명 PNG 틀 (없으면 글자만)
+  frameUrl    String?
+  /// 글자 자리 TemplateSlot[]
+  slots       Json     @default("[]")
+  /// 쓸 수 있는 파일: image · video
+  kinds       String[] @default(["image", "video"])
+  active      Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([active, order])
 }

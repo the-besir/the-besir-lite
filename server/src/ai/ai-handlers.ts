@@ -52,10 +52,15 @@ export class AiHandlers implements OnModuleInit {
       select: { replyBody: true },
     });
     const plan = await this.account.plan(s.ownerId);
+    const tone = toneOf(s.tone);
+    const tpl = tone.templateId
+      ? await this.prisma.toneTemplate.findFirst({ where: { id: tone.templateId, active: true } })
+      : null;
     return {
       name: s.name,
       industry: s.industry,
-      tone: toneOf(s.tone),
+      tone,
+      toneTpl: tpl ? { name: tpl.name, guide: tpl.guide, samples: tpl.samples, emoji: tpl.emoji } : null,
       recent: recent.map((r) => r.replyBody!).filter(Boolean),
       address: s.address,
       ownerId: s.ownerId,

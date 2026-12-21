@@ -18,11 +18,15 @@ import { InboxService } from './inbox/inbox.service';
 import { NotificationsController } from './notifications/notifications.controller';
 import { PostsController } from './posts/posts.controller';
 import { PostsService } from './posts/posts.service';
+import { VideoRenderer } from './posts/video-render';
 import { LiteRoutines } from './routines/lite-routines';
 import { RoutinesService } from './routines/routines.service';
 import { HomeService } from './stores/home.service';
+import { NaverPlacesService } from './stores/naver-places';
 import { StoresController } from './stores/stores.controller';
 import { StoresService } from './stores/stores.service';
+import { AdminTemplatesController, TemplatesController } from './templates/templates.controller';
+import { TemplatesService } from './templates/templates.service';
 
 /** 화면 · 맥미니 · 운영자 API 와 루틴 */
 @Module({
@@ -37,12 +41,16 @@ import { StoresService } from './stores/stores.service';
     NotificationsController,
     CollectorController,
     AdminController,
+    TemplatesController,
+    AdminTemplatesController,
   ],
   providers: [
     StoresService,
     HomeService,
+    NaverPlacesService,
     InboxService,
     PostsService,
+    VideoRenderer,
     ConnectionsService,
     BillingService,
     TossClient,
@@ -53,6 +61,7 @@ import { StoresService } from './stores/stores.service';
     AiRunner,
     RoutinesService,
     LiteRoutines,
+    TemplatesService,
   ],
 })
 export class FeaturesModule {}

@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
-import { IsEmail, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { AGE_RANGES } from '@lite/shared';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
+import { IsEmail, IsIn, IsOptional, IsString, Length, MaxLength } from 'class-validator';
 import { AccountService } from '../core/account.service';
 import { CurrentUser, Public } from './auth.decorators';
 import { AuthService } from './auth.service';
@@ -19,6 +20,13 @@ class OauthDto {
 class OperatorGoogleDto {
   @IsString() @MaxLength(2000) code!: string;
   @IsString() @MaxLength(500) redirectUri!: string;
+}
+
+class ProfileDto {
+  @IsString() @Length(1, 40) name!: string;
+  @IsIn(['M', 'F']) gender!: 'M' | 'F';
+  @IsIn([...AGE_RANGES]) ageRange!: (typeof AGE_RANGES)[number];
+  @IsString() @Length(9, 20) phone!: string;
 }
 
 class DevLoginDto {
@@ -59,6 +67,12 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() u: AuthUser) {
     return this.account.me(u.id);
+  }
+
+  /** 가입 정보 (소셜 로그인에서 못 받은 이름 · 성별 · 연령대 · 연락처) */
+  @Put('me/profile')
+  profile(@CurrentUser() u: AuthUser, @Body() d: ProfileDto) {
+    return this.account.updateProfile(u.id, d);
   }
 
   @Delete('me')

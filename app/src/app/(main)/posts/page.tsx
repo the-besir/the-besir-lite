@@ -85,13 +85,11 @@ export default function PostsPage() {
           {posts.map((p) => (
             <button key={p.id} onClick={() => setOpen(p)} className="group overflow-hidden rounded-2xl bg-card text-left shadow-card transition hover:-translate-y-0.5 hover:shadow-pop">
               <div className="relative aspect-[4/5] bg-muted">
-                {p.media[0] && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.media[0].url} alt="" className="size-full object-cover" />
-                )}
+                {p.media[0] && <Thumb m={p.media[0]} className="size-full object-cover" />}
                 <Badge tone={STATUS[p.status].tone} className="absolute top-2 left-2 shadow-sm">
                   {STATUS[p.status].label}
                 </Badge>
+                <RenderBadge p={p} className="absolute bottom-2 left-2 shadow-sm" />
               </div>
               <div className="p-3">
                 <p className="line-clamp-2 text-[13px] leading-snug font-medium">{p.caption.split('\n')[0]}</p>
@@ -120,10 +118,7 @@ export default function PostsPage() {
       <Sheet open={!!open} onClose={() => setOpen(null)} title="게시물" size="lg">
         {open && (
           <div className="flex flex-col gap-4 lg:flex-row">
-            {open.media[0] && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={open.media[0].url} alt="" className="aspect-[4/5] w-full rounded-2xl object-cover lg:w-64" />
-            )}
+            {open.media[0] && <Thumb m={open.media[0]} controls className="aspect-[4/5] w-full rounded-2xl object-cover lg:w-64" />}
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap gap-1.5">
                 <Badge tone={STATUS[open.status].tone}>{STATUS[open.status].label}</Badge>
@@ -158,5 +153,23 @@ export default function PostsPage() {
         )}
       </Sheet>
     </div>
+  );
+}
+
+/** 게시물 첫 사진 · 영상 */
+function Thumb({ m, className, controls }: { m: Post['media'][number]; className?: string; controls?: boolean }) {
+  if (m.kind === 'video') return <video src={m.url} className={className} muted playsInline controls={controls} preload="metadata" />;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={m.url} alt="" className={className} />;
+}
+
+/** 영상에 템플릿을 입히는 중이거나 실패했을 때 */
+function RenderBadge({ p, className }: { p: Post; className?: string }) {
+  const r = p.media.some((m) => m.render === 'failed') ? 'failed' : p.media.some((m) => m.render === 'pending') ? 'pending' : null;
+  if (!r) return null;
+  return (
+    <Badge tone={r === 'failed' ? 'bad' : 'info'} className={className}>
+      {r === 'failed' ? '영상 만들기 실패' : '영상 만드는 중'}
+    </Badge>
   );
 }

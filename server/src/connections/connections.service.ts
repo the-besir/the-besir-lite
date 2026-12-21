@@ -145,10 +145,14 @@ export class ConnectionsService {
       return `https://www.facebook.com/dialog/oauth?${new URLSearchParams({
         client_id: a.id,
         config_id: a.configId,
+        display: 'popup',
         override_default_response_type: 'true',
-        response_type: 'code',
         redirect_uri: a.redirect,
+        response_type: 'code',
         state,
+        // Meta 대시보드 '로그인 URL'과 같게: 브라우저의 페이스북 계정으로 바로 넘어가지 않고
+        // 로그인 방법(인스타 계정 포함)을 고르게 한다. 없으면 페이스북 로그인 화면만 뜬다
+        prompt: 'login',
       })}`;
     const qs = new URLSearchParams({
       client_id: a.id,

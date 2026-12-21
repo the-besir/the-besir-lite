@@ -2,7 +2,7 @@
 
 import { CHANNELS, PLANS } from '@lite/shared';
 import { Avatar, Badge, Card } from '@lite/ui';
-import { Bell, CreditCard, FileText, Headphones, Link2, LogOut, MessageSquareQuote, Shield, Store } from 'lucide-react';
+import { Bell, CreditCard, FileText, Headphones, Link2, LogOut, MessageSquareQuote, ReceiptText, Share2, Shield, Store } from 'lucide-react';
 import { SettingsGroup, SettingsRow } from '@/components/settings-ui';
 import { PageHeader } from '@/components/shell';
 import { api } from '@/lib/api';
@@ -43,6 +43,8 @@ export default function SettingsPage() {
           <SettingsRow href="mailto:help@thebesir.com" icon={<Headphones className="size-[18px]" />} title="고객센터" detail="평일 10시 ~ 18시" />
           <SettingsRow href="/terms" icon={<FileText className="size-[18px]" />} title="이용약관" />
           <SettingsRow href="/privacy" icon={<Shield className="size-[18px]" />} title="개인정보 처리방침" />
+          <SettingsRow href="/refund" icon={<ReceiptText className="size-[18px]" />} title="환불 정책" />
+          <SettingsRow href="/third-party" icon={<Share2 className="size-[18px]" />} title="개인정보 제3자 제공 동의" />
         </SettingsGroup>
 
         <SettingsGroup>

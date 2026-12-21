@@ -245,8 +245,14 @@ export class ConnectionsService {
       `${FB}/debug_token?${q({ input_token: t, access_token: `${a.id}|${a.secret}` })}`,
       { label: '인스타' },
     );
+    // 통합 로그인(시스템 사용자 토큰)은 연결한 인스타 계정을 여기서 준다 (페이스북 페이지 없이)
+    const assigned = await fetchJson<{ data?: { id: string; username?: string }[] }>(
+      `${FB}/me/assigned_instagram_accounts?${q({ fields: 'id,username', access_token: t })}`,
+      { label: '인스타' },
+    ).catch(() => ({ data: [] as { id: string; username?: string }[] }));
     const scopes = dbg.data?.granular_scopes ?? [];
     let igIds = [
+      ...(assigned.data ?? []).map((a) => a.id),
       ...new Set(scopes.filter((g) => /^instagram_/.test(g.scope)).flatMap((g) => g.target_ids ?? [])),
     ];
     // 페이지에 붙은 인스타로 허용했으면 페이지에서 찾는다

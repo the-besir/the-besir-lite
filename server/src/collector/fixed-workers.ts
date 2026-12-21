@@ -9,6 +9,8 @@ import { PrismaService } from '../prisma/prisma.service';
 export const FIXED_WORKERS = [
   // 2026-12-21: 대표 맥(라이트 브라우저 수집기)
   { name: 'mac-lite-01', kind: 'browser', keyHash: '78df8045fcd2188d63ef43a2aec3141dff60348872a7dcfd10fb53c01289f464', keyPrefix: 'lt_4198a' },
+  // 같은 맥의 AI 작업자(구독 Claude). 수집기와 키가 따로다
+  { name: 'mac-lite-01-ai', kind: 'ai', keyHash: 'adf4741a952f298b36add29a96f1f3288fa2e7c46e11c48ce3124ae9335f9a79', keyPrefix: 'lt_5b7c4' },
 ] as const;
 
 @Injectable()

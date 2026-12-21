@@ -5,7 +5,7 @@
  * 인스타 · 스레드는 이 시트가 아니라 OAuth 로 간다.
  */
 import { CHANNELS, type ChannelKey, type Connection } from '@lite/shared';
-import { Button, ChannelIcon, Field, Input, Sheet, useToast } from '@lite/ui';
+import { Button, ChannelIcon, Field, Input, Sheet, cn, useToast } from '@lite/ui';
 import { CheckCircle2, Laptop, Lock, ShieldCheck, Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
@@ -40,6 +40,7 @@ export function ConnectSheet({
   const [busy, setBusy] = useState(false);
   const [conn, setConn] = useState<Connection | null>(null);
   const [answer, setAnswer] = useState('');
+  const [zoom, setZoom] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -148,11 +149,22 @@ export function ConnectSheet({
               <div className="flex size-16 items-center justify-center rounded-full bg-warn-soft text-warn">
                 {conn.challenge.type === 'approve' ? <Smartphone className="size-8" /> : <ShieldCheck className="size-8" />}
               </div>
-              <p className="mt-4 text-[18px] font-bold">{conn.challenge.type === 'approve' ? '휴대폰에서 승인해 주세요' : conn.challenge.type === 'code' ? '인증번호를 넣어 주세요' : '보이는 글자를 넣어 주세요'}</p>
-              <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-ink-2">{conn.challenge.message}</p>
+              <p className="mt-4 text-[18px] font-bold">{conn.challenge.type === 'approve' ? '휴대폰에서 승인해 주세요' : conn.challenge.type === 'code' ? '인증번호를 넣어 주세요' : '네이버 보안 확인이에요'}</p>
+              {/* 네이버 문제(예: 영수증에서 가장 싼 물건은?)는 질문을 크게 보여 준다 */}
+              <p className={cn('mt-1.5 leading-relaxed', conn.challenge.type === 'captcha' ? 'text-[16px] font-semibold text-ink' : 'max-w-xs text-sm text-ink-2')}>{conn.challenge.message}</p>
               {conn.challenge.image && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={conn.challenge.image} alt="자동입력 방지 문자" className="mt-4 h-16 rounded-lg border border-line" />
+                <button type="button" onClick={() => setZoom(true)} className="mt-4 block w-full overflow-hidden rounded-xl border border-line bg-white" aria-label="그림 크게 보기">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={conn.challenge.image} alt="네이버 보안 확인 그림" className="mx-auto max-h-[46vh] w-full object-contain" />
+                  <span className="block border-t border-line py-1.5 text-xs text-ink-3">눌러서 크게 보기</span>
+                </button>
+              )}
+              {zoom && conn.challenge.image && (
+                <div role="dialog" aria-label="그림 크게 보기" onClick={() => setZoom(false)} className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/90 p-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={conn.challenge.image} alt="네이버 보안 확인 그림 (크게)" className="max-h-[85vh] w-full object-contain" />
+                  <p className="mt-3 text-sm text-white/80">아무 곳이나 누르면 닫혀요</p>
+                </div>
               )}
               {conn.challenge.type !== 'approve' ? (
                 <div className="mt-5 flex w-full gap-2">
@@ -161,8 +173,8 @@ export function ConnectSheet({
                     autoComplete="one-time-code"
                     value={answer}
                     onChange={(e) => setAnswer(e.target.value)}
-                    placeholder={conn.challenge.type === 'code' ? '6자리' : '글자'}
-                    className="text-center text-lg font-bold tracking-[0.3em]"
+                    placeholder={conn.challenge.type === 'code' ? '6자리' : '답'}
+                    className={cn('text-center text-lg font-bold', conn.challenge.type === 'code' && 'tracking-[0.3em]')}
                   />
                   <Button size="lg" onClick={sendAnswer} loading={busy} disabled={!answer}>
                     확인

@@ -129,7 +129,9 @@ export class ConnectionsService {
     const id = env(ch === 'ig' ? 'META_IG_APP_ID' : 'META_TH_APP_ID');
     const secret = env(ch === 'ig' ? 'META_IG_APP_SECRET' : 'META_TH_APP_SECRET');
     if (!id || !secret) throw new ServiceUnavailableException(`${CHANNELS[ch].label} 연결이 설정되지 않았어요.`);
-    return { id, secret, redirect: `${apiUrl()}/api/v1/oauth/${ch}/callback` };
+    // 인스타 새 앱(2026~)은 통합 로그인: 구성 ID 가 있으면 비즈니스용 Facebook 로그인 창을 쓴다
+    const configId = ch === 'ig' ? env('META_IG_CONFIG_ID') : null;
+    return { id, secret, configId, redirect: `${apiUrl()}/api/v1/oauth/${ch}/callback` };
   }
 
   async oauthStart(u: AuthUser, channel: string, storeId: string) {
@@ -139,6 +141,15 @@ export class ConnectionsService {
     if (!allowsChannel(plan, channel)) throw new ForbiddenException(channelBlockedReason(plan, channel));
     const a = this.app(channel);
     const state = this.jwt.sign({ typ: 'oauth', ch: channel, storeId, uid: u.id } satisfies OauthState, { expiresIn: '15m' });
+    if (a.configId)
+      return `https://www.facebook.com/dialog/oauth?${new URLSearchParams({
+        client_id: a.id,
+        config_id: a.configId,
+        override_default_response_type: 'true',
+        response_type: 'code',
+        redirect_uri: a.redirect,
+        state,
+      })}`;
     const qs = new URLSearchParams({
       client_id: a.id,
       redirect_uri: a.redirect,
@@ -163,7 +174,7 @@ export class ConnectionsService {
     if (st.typ !== 'oauth' || st.ch !== channel) return back(`error=state&ch=${channel}`);
     try {
       const a = this.app(channel);
-      const o = channel === 'ig' ? await this.igToken(a, code) : await this.thToken(a, code);
+      const o = channel === 'th' ? await this.thToken(a, code) : a.configId ? await this.igUnifiedToken(a, code) : await this.igToken(a, code);
       const data = {
         status: 'connected' as const,
         account: `@${o.username}`,
@@ -206,6 +217,55 @@ export class ConnectionsService {
     if (kind === 'deauthorize') return { ok: true, matched: hit.length };
     const code = `del_${randomToken(9)}`;
     return { url: `${appUrl()}/privacy?deletion=${code}`, confirmation_code: code };
+  }
+
+  /**
+   * 통합 로그인(비즈니스용 Facebook 로그인, 구성 ID): 코드 → 토큰(시스템 사용자 토큰이면 만료 없음) →
+   * 허용한 인스타 계정 번호(debug_token 의 granular_scopes) → 사용자 이름
+   */
+  private async igUnifiedToken(a: { id: string; secret: string; redirect: string }, code: string): Promise<MetaOauth> {
+    const FB = 'https://graph.facebook.com/v21.0';
+    const q = (o: Record<string, string>) => new URLSearchParams(o).toString();
+    let tok = await fetchJson<{ access_token: string; expires_in?: number }>(
+      `${FB}/oauth/access_token?${q({ client_id: a.id, client_secret: a.secret, redirect_uri: a.redirect, code })}`,
+      { label: '인스타' },
+    );
+    // 사용자 토큰(짧은 것)이면 60일 토큰으로 바꾼다. 시스템 사용자 토큰은 expires_in 이 없다
+    if (tok.expires_in && tok.expires_in < 30 * 86_400)
+      tok = await fetchJson<{ access_token: string; expires_in?: number }>(
+        `${FB}/oauth/access_token?${q({ grant_type: 'fb_exchange_token', client_id: a.id, client_secret: a.secret, fb_exchange_token: tok.access_token })}`,
+        { label: '인스타' },
+      );
+    const t = tok.access_token;
+    const dbg = await fetchJson<{ data?: { user_id?: string; expires_at?: number; granular_scopes?: { scope: string; target_ids?: string[] }[] } }>(
+      `${FB}/debug_token?${q({ input_token: t, access_token: `${a.id}|${a.secret}` })}`,
+      { label: '인스타' },
+    );
+    const scopes = dbg.data?.granular_scopes ?? [];
+    let igIds = [
+      ...new Set(scopes.filter((g) => /^instagram_/.test(g.scope)).flatMap((g) => g.target_ids ?? [])),
+    ];
+    // 페이지에 붙은 인스타로 허용했으면 페이지에서 찾는다
+    if (!igIds.length) {
+      const pages = await fetchJson<{ data?: { instagram_business_account?: { id: string } }[] }>(
+        `${FB}/me/accounts?${q({ fields: 'instagram_business_account', access_token: t })}`,
+        { label: '인스타' },
+      ).catch(() => ({ data: [] }));
+      igIds = (pages.data ?? []).map((p) => p.instagram_business_account?.id).filter((x): x is string => !!x);
+    }
+    if (!igIds.length) throw new Error('허용한 인스타 계정이 없어요. 연결할 때 인스타 계정을 골라 주세요');
+    const me = await fetchJson<{ id: string; username: string }>(`${FB}/${igIds[0]}?${q({ fields: 'id,username', access_token: t })}`, { label: '인스타' });
+    const now = Date.now();
+    const exp = tok.expires_in ? now + tok.expires_in * 1000 : dbg.data?.expires_at ? dbg.data.expires_at * 1000 : 0;
+    return {
+      accessToken: t,
+      userId: String(me.id),
+      appUserId: dbg.data?.user_id ? String(dbg.data.user_id) : undefined,
+      username: me.username,
+      via: 'fb',
+      savedAt: new Date(now).toISOString(),
+      ...(exp ? { expiresAt: new Date(exp).toISOString() } : {}),
+    };
   }
 
   private async igToken(a: { id: string; secret: string; redirect: string }, code: string): Promise<MetaOauth> {

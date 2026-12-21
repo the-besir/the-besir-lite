@@ -149,7 +149,7 @@ export class SnsService {
       const o = this.oauthOf(c);
       if (!o || !shouldRefresh(o)) continue;
       try {
-        const j = await this.meta.refresh(c.channel as 'ig' | 'th', o.accessToken);
+        const j = await this.meta.refresh(c.channel as 'ig' | 'th', o.accessToken, o.via);
         if (!j.access_token) throw new Error('새 토큰이 오지 않았어요');
         const now = new Date();
         await this.prisma.connection.update({

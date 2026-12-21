@@ -6,13 +6,19 @@ import { fetchJson, form } from '../common/http';
  * 토큰은 사장님 OAuth 토큰(Connection.oauthEnc)을 쓴다. 여기는 토큰을 받아 부르기만 한다.
  */
 export const IG_API = 'https://graph.instagram.com/v21.0';
+/** 통합 로그인(비즈니스용 Facebook 로그인)으로 받은 인스타 토큰은 graph.facebook.com 으로 부른다 */
+export const FB_API = 'https://graph.facebook.com/v21.0';
 export const TH_API = 'https://graph.threads.net/v1.0';
+/** 이 토큰으로 인스타를 부를 주소 */
+export const igApi = (o: { via?: string }) => (o.via === 'fb' ? FB_API : IG_API);
 
 export interface MetaOauth {
   accessToken: string;
   userId: string;
   /** 앱 범위 사용자 번호 (Meta 연결 해제 · 데이터 삭제 알림의 user_id 와 맞춘다) */
   appUserId?: string;
+  /** 'fb': 통합 로그인(2026~ 새 Meta 앱). 없으면 Instagram 로그인(예전 앱) · 스레드 */
+  via?: 'fb';
   username: string;
   savedAt: string;
   refreshedAt?: string;
@@ -50,7 +56,7 @@ export class MetaClient {
   // ───────── 답글
 
   replyInstagram(o: MetaOauth, commentId: string, message: string) {
-    return this.post(`${IG_API}/${encodeURIComponent(commentId)}/replies`, { message, access_token: o.accessToken });
+    return this.post(`${igApi(o)}/${encodeURIComponent(commentId)}/replies`, { message, access_token: o.accessToken });
   }
 
   async replyThreads(o: MetaOauth, replyToId: string, text: string) {
@@ -105,8 +111,8 @@ export class MetaClient {
     const t = o.accessToken;
     const ig = o.userId;
     const mk = async (p: Record<string, string>) => {
-      const id = await this.post(`${IG_API}/${ig}/media`, { ...p, access_token: t });
-      await this.waitReady(`${IG_API}/${id}?fields=status_code&access_token=${encodeURIComponent(t)}`, 'status_code');
+      const id = await this.post(`${igApi(o)}/${ig}/media`, { ...p, access_token: t });
+      await this.waitReady(`${igApi(o)}/${id}?fields=status_code&access_token=${encodeURIComponent(t)}`, 'status_code');
       return id;
     };
     const one = (m: PubMedia): Record<string, string> => (m.video ? { video_url: m.url } : { image_url: m.url });
@@ -125,8 +131,8 @@ export class MetaClient {
         children.push(await mk({ is_carousel_item: 'true', ...(m.video ? { media_type: 'VIDEO' } : {}), ...one(m) }));
       creation = await mk({ media_type: 'CAROUSEL', children: children.join(','), caption });
     }
-    const id = await this.post(`${IG_API}/${ig}/media_publish`, { creation_id: creation, access_token: t });
-    const p = await this.get<{ permalink?: string }>(`${IG_API}/${id}?fields=permalink&access_token=${encodeURIComponent(t)}`).catch(() => ({ permalink: undefined }));
+    const id = await this.post(`${igApi(o)}/${ig}/media_publish`, { creation_id: creation, access_token: t });
+    const p = await this.get<{ permalink?: string }>(`${igApi(o)}/${id}?fields=permalink&access_token=${encodeURIComponent(t)}`).catch(() => ({ permalink: undefined }));
     return { id, url: p.permalink ?? null };
   }
 
@@ -160,20 +166,20 @@ export class MetaClient {
     const tk = encodeURIComponent(o.accessToken);
     const media = await this.get<{
       data?: { id: string; caption?: string; permalink?: string; media_url?: string; thumbnail_url?: string; comments_count?: number; timestamp?: string }[];
-    }>(`${IG_API}/${o.userId}/media?fields=id,caption,permalink,media_url,thumbnail_url,comments_count,timestamp&limit=${limit}&access_token=${tk}`);
+    }>(`${igApi(o)}/${o.userId}/media?fields=id,caption,permalink,media_url,thumbnail_url,comments_count,timestamp&limit=${limit}&access_token=${tk}`);
     return media.data ?? [];
   }
 
   async igComments(o: MetaOauth, mediaId: string) {
     const j = await this.get<{ data?: { id: string; text?: string; username?: string; timestamp?: string }[] }>(
-      `${IG_API}/${mediaId}/comments?fields=id,text,username,timestamp&limit=50&access_token=${encodeURIComponent(o.accessToken)}`,
+      `${igApi(o)}/${mediaId}/comments?fields=id,text,username,timestamp&limit=50&access_token=${encodeURIComponent(o.accessToken)}`,
     );
     return j.data ?? [];
   }
 
   async igFollowers(o: MetaOauth): Promise<number | null> {
     const j = await this.get<{ followers_count?: number }>(
-      `${IG_API}/me?fields=followers_count&access_token=${encodeURIComponent(o.accessToken)}`,
+      `${igApi(o)}/${o.userId}?fields=followers_count&access_token=${encodeURIComponent(o.accessToken)}`,
     ).catch(() => null);
     return j?.followers_count ?? null;
   }
@@ -199,9 +205,16 @@ export class MetaClient {
     return j?.data?.[0]?.total_value?.value ?? null;
   }
 
-  /** 60일 토큰 연장. 새 토큰 · 남은 초 */
-  async refresh(kind: 'ig' | 'th', token: string) {
+  /** 60일 토큰 연장. 새 토큰 · 남은 초. 통합 로그인 사용자 토큰은 fb_exchange_token 으로 다시 받는다 */
+  async refresh(kind: 'ig' | 'th', token: string, via?: string) {
     const t = encodeURIComponent(token);
+    if (kind === 'ig' && via === 'fb') {
+      const id = process.env.META_IG_APP_ID ?? '';
+      const sec = process.env.META_IG_APP_SECRET ?? '';
+      return this.get<{ access_token?: string; expires_in?: number }>(
+        `${FB_API}/oauth/access_token?grant_type=fb_exchange_token&client_id=${encodeURIComponent(id)}&client_secret=${encodeURIComponent(sec)}&fb_exchange_token=${t}`,
+      );
+    }
     const url =
       kind === 'ig'
         ? `https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=${t}`
@@ -211,7 +224,9 @@ export class MetaClient {
 }
 
 /** 연장할 때가 됐는지 (안성깍두기 meta-rules.shouldRefresh) */
-export function shouldRefresh(o: { savedAt?: string; refreshedAt?: string; expiresAt?: string }, now = Date.now()) {
+export function shouldRefresh(o: { savedAt?: string; refreshedAt?: string; expiresAt?: string; via?: string }, now = Date.now()) {
+  // 통합 로그인 시스템 사용자 토큰은 만료가 없다
+  if (o.via === 'fb' && !o.expiresAt) return false;
   const since = Date.parse(o.refreshedAt ?? o.savedAt ?? '');
   if (Number.isFinite(since) && now - since < 86_400_000) return false;
   if (!Number.isFinite(since)) return true;

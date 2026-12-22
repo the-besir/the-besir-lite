@@ -93,6 +93,27 @@ export class ConnectionsService {
     return toConnection(c);
   }
 
+  /**
+   * 재인증 요청: 저장해 둔 아이디 · 비번으로 로그인을 처음부터 다시 (지금 기다리는 보안 확인은 취소).
+   * 보안 확인 문제가 안 보이거나 이해가 안 될 때 새 문제를 받는다
+   */
+  async relogin(u: AuthUser, id: string) {
+    const { conn } = await this.access.connection(u, id);
+    const ch = conn.channel as ChannelKey;
+    if (CHANNELS[ch]?.auth !== 'password') throw new BadRequestException('로그인 버튼으로 다시 연결해 주세요.');
+    if (!conn.usernameEnc || !conn.passwordEnc) throw new BadRequestException('아이디 · 비밀번호를 다시 넣어 주세요.');
+    const kind = kindFor(ch, 'login');
+    if (!kind) throw new BadRequestException('이 채널은 연결할 수 없어요.');
+    await this.jobs.cancelForConnection(conn.id);
+    const c = await this.prisma.connection.update({
+      where: { id: conn.id },
+      data: { status: 'connecting', error: null, challenge: Prisma.DbNull },
+    });
+    await this.jobs.enqueue(kind, {}, { connectionId: c.id, storeId: c.storeId, priority: 1, maxAttempts: 2, dedupeKey: `login:${c.id}` });
+    await this.audit.log({ actorId: u.id, action: 'connection.relogin', target: 'Connection', targetId: c.id, diff: { channel: ch } });
+    return toConnection(c);
+  }
+
   /** 사장님이 추가 인증에 답함 (approve 는 빈 값) */
   async answer(u: AuthUser, id: string, answer: string) {
     const { conn } = await this.access.connection(u, id);

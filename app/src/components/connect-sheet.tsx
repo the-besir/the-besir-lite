@@ -94,6 +94,22 @@ export function ConnectSheet({
     }
   }
 
+  /** 재인증 요청: 저장된 아이디 · 비번으로 로그인을 처음부터 (새 보안 확인 문제를 받는다) */
+  async function relogin() {
+    if (!conn) return;
+    setBusy(true);
+    try {
+      setConn(await api.relogin(conn.id));
+      setAnswer('');
+      setZoom(false);
+      toast('처음부터 다시 로그인할게요. 새 확인이 오면 여기에 보여 드려요');
+    } catch (e) {
+      toast((e as Error).message, { tone: 'bad' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const done = conn?.status === 'connected';
   const failed = conn?.status === 'error' || conn?.status === 'needs_login';
 
@@ -186,13 +202,19 @@ export function ConnectSheet({
                 </p>
               )}
               <Countdown until={conn.challenge.expiresAt} />
+              <button type="button" onClick={relogin} disabled={busy} className="mt-3 text-[13px] font-semibold text-ink-2 underline underline-offset-4 disabled:opacity-50">
+                {conn.challenge.type === 'approve' ? '승인 알림이 안 와요 · 재인증 요청하기' : '문제가 안 보이거나 모르겠어요 · 재인증 요청하기'}
+              </button>
             </>
           ) : failed ? (
             <>
               <p className="text-[18px] font-bold">연결하지 못했어요</p>
               <p className="mt-1.5 text-sm text-ink-2">{conn.error ?? '아이디 · 비밀번호를 확인해 주세요.'}</p>
-              <Button size="lg" block className="mt-6" onClick={() => setStep('form')}>
-                다시 입력
+              <Button size="lg" block className="mt-6" loading={busy} onClick={relogin}>
+                재인증 요청하기
+              </Button>
+              <Button size="lg" variant="secondary" block className="mt-2" onClick={() => setStep('form')}>
+                아이디 · 비밀번호 다시 입력
               </Button>
             </>
           ) : (

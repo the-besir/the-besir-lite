@@ -45,6 +45,13 @@ export class ConnectionsController {
     return this.svc.answer(u, id, d.answer ?? '');
   }
 
+  /** 재인증 요청 (저장된 아이디 · 비번으로 로그인을 처음부터) */
+  @Post('connections/:id/relogin')
+  @HttpCode(200)
+  relogin(@CurrentUser() u: AuthUser, @Param('id') id: string) {
+    return this.svc.relogin(u, id);
+  }
+
   @Delete('connections/:id')
   remove(@CurrentUser() u: AuthUser, @Param('id') id: string) {
     return this.svc.remove(u, id);

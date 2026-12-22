@@ -77,6 +77,7 @@ export interface Api {
   connect(storeId: string, channel: ChannelKey, v: { username: string; password: string }): Promise<Connection>;
   connection(id: string): Promise<Connection>;
   answerChallenge(id: string, answer: string): Promise<Connection>;
+  relogin(id: string): Promise<Connection>;
   disconnect(id: string): Promise<void>;
   oauthStart(channel: 'ig' | 'th', storeId: string): Promise<{ url: string | null; connection?: Connection }>;
   subscription(): Promise<Subscription>;
@@ -161,6 +162,7 @@ const serverApi: Api = {
   connect: (id, ch, v) => call('POST', `/stores/${id}/connections/${ch}`, v),
   connection: (id) => call('GET', `/connections/${id}`),
   answerChallenge: (id, answer) => call('POST', `/connections/${id}/challenge`, { answer }),
+  relogin: (id) => call('POST', `/connections/${id}/relogin`),
   disconnect: (id) => call('DELETE', `/connections/${id}`),
   oauthStart: async (ch, storeId) => ({ url: `/api/oauth/${ch}/start${qs({ storeId })}` }),
   subscription: () => call('GET', '/subscription'),

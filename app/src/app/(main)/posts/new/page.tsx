@@ -69,6 +69,13 @@ function Composer() {
 
   const conns = useQuery(storeId ? `conns:${storeId}` : null, () => api.connections(storeId!));
   const connected = (k: 'ig' | 'th') => conns.data?.find((c) => c.channel === k)?.status === 'connected';
+  // 처음엔 연결된 곳(인스타 피드 · 스레드)을 모두 골라 둔다. 사장님이 한 번 고치면 그대로
+  const touchedChannels = useRef(false);
+  useEffect(() => {
+    if (touchedChannels.current || !conns.data) return;
+    const L = (['ig', 'th'] as const).filter((k) => conns.data!.some((c) => c.channel === k && c.status === 'connected'));
+    if (L.length) setChannels([...L]);
+  }, [conns.data]);
   const tpls = useQuery('post-templates', () => api.postTemplates());
   const hasVideo = media.some((m) => m.kind === 'video');
   const hasImage = media.some((m) => m.kind === 'image');
@@ -276,7 +283,10 @@ function Composer() {
                   <button
                     key={c.key}
                     disabled={!ok}
-                    onClick={() => setChannels((v) => (on ? v.filter((x) => x !== c.key) : [...v, c.key]))}
+                    onClick={() => {
+                      touchedChannels.current = true;
+                      setChannels((v) => (on ? v.filter((x) => x !== c.key) : [...v, c.key]));
+                    }}
                     className={cn('rounded-xl border p-3 text-left transition disabled:opacity-45', on ? 'border-brand bg-brand-soft/60 ring-2 ring-brand/15' : 'border-line hover:border-line-strong')}
                   >
                     <span className="flex items-center justify-between text-[14px] font-bold">

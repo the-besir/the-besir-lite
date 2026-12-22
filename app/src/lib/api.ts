@@ -70,6 +70,7 @@ export interface Api {
   posts(storeId: string): Promise<Post[]>;
   createPost(storeId: string, v: NewPost): Promise<Post>;
   deletePost(id: string): Promise<void>;
+  retryPost(id: string): Promise<Post>;
   connections(storeId: string): Promise<Connection[]>;
   connect(storeId: string, channel: ChannelKey, v: { username: string; password: string }): Promise<Connection>;
   connection(id: string): Promise<Connection>;
@@ -149,6 +150,7 @@ const serverApi: Api = {
   posts: (id) => call('GET', `/stores/${id}/posts`),
   createPost: (id, v) => call('POST', `/stores/${id}/posts`, v),
   deletePost: (id) => call('DELETE', `/posts/${id}`),
+  retryPost: (id) => call('POST', `/posts/${id}/retry`),
   connections: (id) => call('GET', `/stores/${id}/connections`),
   connect: (id, ch, v) => call('POST', `/stores/${id}/connections/${ch}`, v),
   connection: (id) => call('GET', `/connections/${id}`),

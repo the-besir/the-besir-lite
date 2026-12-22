@@ -184,6 +184,28 @@ export class PostsService {
     return toPost(p);
   }
 
+  /** 실패 · 일부 실패한 게시물 다시 올리기: 실패 · 건너뛴(연결 안 됨) 채널만 다시, 이미 올라간 채널은 그대로 */
+  async retry(u: AuthUser, id: string) {
+    const { post } = await this.access.post(u, id);
+    if (!['failed', 'partial'].includes(post.status)) throw new BadRequestException('실패한 게시물만 다시 올릴 수 있어요.');
+    if (this.running.has(id)) throw new BadRequestException('지금 올리는 중이에요.');
+    await this.prisma.$transaction([
+      this.prisma.postTarget.updateMany({
+        where: { postId: id, status: { in: ['failed', 'skipped'] } },
+        data: { status: 'pending', error: null },
+      }),
+      // 영상 입히기가 실패했던 것도 다시 (틀이 있는 영상만)
+      this.prisma.postMedia.updateMany({
+        where: { postId: id, renderStatus: 'failed', overlayUrl: { not: null } },
+        data: { renderStatus: 'pending', renderError: null },
+      }),
+      this.prisma.post.update({ where: { id }, data: { status: 'publishing' } }),
+    ]);
+    const p = await this.prisma.post.findUniqueOrThrow({ where: { id }, include: INC });
+    void this.publish(p.id).catch((e: Error) => this.logger.warn(e.message));
+    return toPost(p);
+  }
+
   /** 예약 시각이 된 게시물 올리기 (루틴, 1분마다) */
   async publishDue() {
     const L = await this.prisma.post.findMany({

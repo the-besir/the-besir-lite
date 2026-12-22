@@ -2,10 +2,10 @@
 
 import { ago, num, POST_CHANNEL_LABEL, type Post } from '@lite/shared';
 import { Badge, Button, Card, Empty, Segmented, Sheet, Skeleton, useToast } from '@lite/ui';
-import { CalendarClock, Eye, Heart, ImagePlus, MessageCircle, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { CalendarClock, Eye, Heart, ImagePlus, MessageCircle, Plus, RotateCw, Sparkles, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/shell';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
@@ -33,7 +33,12 @@ export default function PostsPage() {
   const toast = useToast();
   const [tab, setTab] = useState<'all' | 'scheduled' | 'done'>('all');
   const [open, setOpen] = useState<Post | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const q = useQuery(storeId ? `posts:${storeId}` : null, () => api.posts(storeId!), { refreshMs: 10_000 });
+  // 열어 둔 게시물도 목록이 새로 오면 같이 바꾼다 (다시 올리기 결과가 보이게)
+  useEffect(() => {
+    setOpen((o) => (o ? (q.data?.find((p) => p.id === o.id) ?? o) : o));
+  }, [q.data]);
   const posts = (q.data ?? []).filter((p) => tab === 'all' || (tab === 'scheduled' ? p.status === 'scheduled' : p.status !== 'scheduled'));
   const scheduled = (q.data ?? []).filter((p) => p.status === 'scheduled').length;
 
@@ -133,6 +138,26 @@ export default function PostsPage() {
                 <div className="mt-3 rounded-xl bg-bad-soft p-3 text-[13px] text-bad">
                   {open.targets.filter((t) => t.error).map((t) => `${POST_CHANNEL_LABEL[t.channel]}: ${t.error}`).join('\n')}
                 </div>
+              )}
+              {(open.status === 'failed' || open.status === 'partial') && (
+                <Button
+                  className="mt-5"
+                  loading={retrying}
+                  onClick={async () => {
+                    setRetrying(true);
+                    try {
+                      setOpen(await api.retryPost(open.id));
+                      invalidate(`posts:${storeId}`);
+                      toast(open.status === 'partial' ? '실패한 곳에만 다시 올리고 있어요' : '다시 올리고 있어요');
+                    } catch (e) {
+                      toast((e as Error).message || '다시 올리지 못했어요', { tone: 'bad' });
+                    } finally {
+                      setRetrying(false);
+                    }
+                  }}
+                >
+                  <RotateCw className="size-4" /> 다시 올리기
+                </Button>
               )}
               {open.status === 'scheduled' && (
                 <Button

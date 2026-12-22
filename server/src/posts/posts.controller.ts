@@ -60,6 +60,12 @@ export class PostsController {
     return this.svc.update(u, id, d);
   }
 
+  @Post('posts/:id/retry')
+  @HttpCode(200)
+  retry(@CurrentUser() u: AuthUser, @Param('id') id: string) {
+    return this.svc.retry(u, id);
+  }
+
   @Delete('posts/:id')
   cancel(@CurrentUser() u: AuthUser, @Param('id') id: string) {
     return this.svc.cancel(u, id);

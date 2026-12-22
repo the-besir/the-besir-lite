@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 앱 아이콘 바탕은 검정, 심볼은 연두 #DAF270 (thebesir_Logo App Icon_color) -->
-    <color name="brand">#4F46E5</color>
-    <color name="bg">#FFFFFF</color>
+    <color name="brand">#5B4DE6</color>
+    <color name="bg">#F5F6F8</color>
     <color name="text_muted">#6B6B74</color>
     <color name="icon_bg">#000000</color>
 </resources>

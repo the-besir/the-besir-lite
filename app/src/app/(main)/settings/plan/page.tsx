@@ -98,12 +98,9 @@ export default function PlanPage() {
       </Card>
 
       {inApp ? (
+        // 앱 심사(App Store 3.1.1 · Play 결제 정책): 앱 안에서는 바깥 결제로 보내는 버튼 · 링크 · 안내 문구를 두지 않는다
         <Card className="p-5 text-center">
-          <p className="text-[15px] font-bold">요금제 변경은 웹에서 할 수 있어요</p>
-          <p className="mt-1 text-sm text-ink-3">PC 나 휴대폰 브라우저에서 같은 계정으로 로그인해 주세요.</p>
-          <Button className="mt-4" variant="soft" onClick={() => bridge?.openExternal(`${location.origin}/settings/plan`)}>
-            웹에서 열기
-          </Button>
+          <p className="text-[15px] font-bold">앱에서는 요금제를 바꿀 수 없어요</p>
         </Card>
       ) : (
         <>

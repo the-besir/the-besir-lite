@@ -30,6 +30,8 @@ targets:
       path: App/App.entitlements
       properties:
         aps-environment: development
+        # 애플 로그인 (iOS 기본 창, App/AppleSignIn.swift). 번들 ID 에 Sign In with Apple 기능이 켜져 있어야 한다
+        com.apple.developer.applesignin: [Default]
     sources:
       - path: App
         excludes:

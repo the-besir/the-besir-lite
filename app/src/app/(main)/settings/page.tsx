@@ -2,7 +2,7 @@
 
 import { CHANNELS, PLANS } from '@lite/shared';
 import { Avatar, Badge, Card } from '@lite/ui';
-import { Bell, CreditCard, FileText, Headphones, Link2, LogOut, MessageSquareQuote, ReceiptText, Share2, Shield, Store } from 'lucide-react';
+import { Bell, CreditCard, FileText, Headphones, Link2, LogOut, MessageSquareQuote, ReceiptText, Share2, Shield, Store, UserX } from 'lucide-react';
 import { SettingsGroup, SettingsRow } from '@/components/settings-ui';
 import { PageHeader } from '@/components/shell';
 import { api } from '@/lib/api';
@@ -55,6 +55,20 @@ export default function SettingsPage() {
             onClick={async () => {
               await api.logout();
               location.href = '/login';
+            }}
+          />
+          <SettingsRow
+            danger
+            icon={<UserX className="size-[18px]" />}
+            title="탈퇴"
+            onClick={async () => {
+              if (!confirm('탈퇴할까요? 연결한 계정 · 매장 · 게시물 정보가 지워지고 구독도 해지돼요. 되돌릴 수 없어요.')) return;
+              try {
+                await api.deleteAccount();
+                location.href = '/login';
+              } catch (e) {
+                alert(e instanceof Error ? e.message : '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.');
+              }
             }}
           />
         </SettingsGroup>

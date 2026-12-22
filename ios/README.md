@@ -39,11 +39,16 @@ Xcode 26 이상이 필요하다 (App Store 는 iOS 26 SDK 로 만든 빌드만 �
   마이크 권한 문구는 뺐다. 동영상을 소리와 함께 찍어 올리게 되면 NSMicrophoneUsageDescription 을 다시 넣어야 한다.
 - 웹에서 앱인지는 User-Agent 끝의 `TheBesirLite/1.0.0 iOS` 또는 `window.liteApp` 으로 안다.
 
-## 출시 전에 바꿀 것
-1. `project.yml`: `DEVELOPMENT_TEAM`(Apple 팀 ID), `PRODUCT_BUNDLE_IDENTIFIER`, `LITE_START_URL` · `LITE_HOSTS`(실제 도메인)
-2. 앱 아이콘: `App/Assets.xcassets/AppIcon.appiconset/icon-1024.png` 는 자리표시(남색 바탕 흰 L)다. 1024×1024, 투명 없음(알파 채널 없음)으로 바꾼다
-3. 실행 화면 색 `LaunchBg`(밝게 흰색 · 어둡게 #0B0B0F) · 강조색 `AccentColor`(#4F46E5) 를 브랜드 색으로
-4. App Store Connect 에 같은 번들 ID 로 앱 만들기 · 개인정보 처리방침 URL · 심사용 시험 계정
+## 출시 준비 상태 (2026-12-22)
+| 항목 | 상태 |
+|---|---|
+| 팀 · 번들 ID · 주소 | 됨 (43599V7UL7 · kr.thebesir.lite · lite.the-besir.com). 번들 ID 등록, 푸시 · Sign In with Apple 켬 |
+| 아이콘 · 색 | 됨 (더비서 로고, 강조색 #5B4DE6, 실행 화면 #F5F6F8 · 어둡게 #0E0F12) |
+| 애플 로그인 | iOS 기본 창 (`App/AppleSignIn.swift`). 서버 환경변수 `APPLE_CLIENT_ID=kr.thebesir.lite` 필요 |
+| 아카이브 | 됨 (Release 서명 아카이브 확인) |
+| App Store Connect 앱 | **아직** — API 로 못 만든다. 웹에서 '새로운 앱' (번들 ID kr.thebesir.lite, SKU thebesir-lite) |
+| 서버 푸시 키 | **아직** — `APNS_KEY_ID` · `APNS_TEAM_ID` · `APNS_KEY` (같은 팀이라 안성깍두기 APNs 키를 써도 된다) |
+| 스토어 글 · 개인정보 답 · 심사 메모 | `docs/store/README.md`. 스크린샷 · 심사용 계정은 아직 |
 
 ## App Store Connect 에 올리기
 ```bash

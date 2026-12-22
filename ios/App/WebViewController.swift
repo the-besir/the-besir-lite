@@ -192,6 +192,13 @@ extension WebViewController: WKNavigationDelegate {
         if action.shouldPerformDownload { return decisionHandler(.download) }
         switch scheme {
         case "http", "https":
+            // 애플 로그인은 iOS 기본 창으로 (웹 화면 대신. 심사 지침 4.8 · Services ID 없이 번들 ID 로 검증)
+            if AppleSignIn.isAuthorize(url), action.targetFrame?.isMainFrame != false {
+                decisionHandler(.cancel)
+                let cur = webView.url.flatMap { AppConfig.isInternal($0) ? $0 : nil } ?? AppConfig.startURL
+                AppleSignIn(webView: webView, host: self, origin: cur).start()
+                return
+            }
             // 앱 호스트, 그리고 페이지 안의 iframe(지도 · 결제창 등)은 그대로 연다
             // 앱 호스트 · 소셜 로그인 화면(카카오 · 네이버 · 애플)은 앱 안에서 연다
             if AppConfig.isInternal(url) || AppConfig.isLoginPage(url) || action.targetFrame?.isMainFrame == false { return decisionHandler(.allow) }

@@ -86,6 +86,8 @@ export interface Api {
   cancel(): Promise<Subscription>;
   resume(): Promise<Subscription>;
   logout(): Promise<void>;
+  /** 탈퇴 (연결 · 구독 해지 · 개인정보 삭제). 앱 스토어는 앱 안에서 탈퇴할 수 있어야 한다 */
+  deleteAccount(): Promise<void>;
 }
 
 export class ApiError extends Error {
@@ -171,6 +173,10 @@ const serverApi: Api = {
   cancel: () => call('POST', '/subscription/cancel'),
   resume: () => call('POST', '/subscription/resume'),
   logout: async () => {
+    await fetch('/auth/logout', { method: 'POST' });
+  },
+  deleteAccount: async () => {
+    await call('DELETE', '/me');
     await fetch('/auth/logout', { method: 'POST' });
   },
 };

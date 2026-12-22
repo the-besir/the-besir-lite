@@ -35,11 +35,16 @@ Android Studio 에서 `aos` 폴더를 연다. 명령줄은 `./gradlew` (JDK 는 
   카메라 앱에 맡기므로 CAMERA 권한은 없다.
 - 웹에서 앱인지는 User-Agent 끝의 `TheBesirLite/1.0.0 Android` 또는 `window.liteApp` 으로 안다.
 
-## 출시 전에 바꿀 것
-1. `app/build.gradle.kts`: `applicationId`(Play 에 한 번 올리면 못 바꾼다), `startUrl` · `hosts`(실제 도메인)
-2. 아이콘: `ic_launcher_foreground.xml`(로고 벡터) · `values/colors.xml` 의 `icon_bg` · `brand`, Play 512px 아이콘
-3. 푸시: `app/google-services.json` (아래)
-4. 업로드 키 · Play Console 앱 만들기 · 데이터 보안 양식 · 개인정보 처리방침 URL
+## 출시 준비 상태 (2026-12-22)
+| 항목 | 상태 |
+|---|---|
+| applicationId · 주소 | 됨 (kr.thebesir.lite · lite.the-besir.com) |
+| 아이콘 · 색 | 됨 (더비서 로고, 512px · 그래픽 이미지는 `docs/store/`) |
+| 업로드 키 | 됨 (`upload.jks` · `keystore.properties`, 레포 제외 — 1Password 에도 보관할 것) |
+| 서명 aab | 됨 (`./gradlew bundleRelease`) |
+| 푸시 | **아직** — Firebase 프로젝트 · `app/google-services.json` · 서버 `FCM_SERVICE_ACCOUNT` |
+| Play Console 앱 | **아직** — 개발자 계정(사업자 등록 뒤 조직 계정 권장). 개인 계정이면 비공개 테스트 12명 · 14일이 먼저다 |
+| 스토어 글 · 데이터 보안 · 콘텐츠 등급 | `docs/store/README.md`. 스크린샷은 아직 |
 
 ## 서명 · 빌드
 ```bash

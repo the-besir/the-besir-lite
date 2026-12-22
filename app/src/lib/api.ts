@@ -4,6 +4,7 @@
  * 사장님 앱 API. /api/* (BFF → server).
  * 경로는 docs/API.md.
  */
+import { compressImage, compressedName } from '@lite/ui';
 import type {
   AiJobState,
   Analytics,
@@ -132,7 +133,10 @@ const serverApi: Api = {
   reply: (itemId, body) => call('POST', `/inbox/${itemId}/reply`, { body }),
   redraft: (itemId, hint) => call('POST', `/inbox/${itemId}/redraft`, { hint }),
   bulkReply: (id, ids) => call('POST', `/stores/${id}/inbox/bulk-reply`, { ids }),
-  upload: async (file, name) => {
+  upload: async (original, name) => {
+    // 사진은 올리기 전에 줄인다 (비용). 영상은 서버가 올린 뒤 압축한다
+    const file = await compressImage(original);
+    if (name && file !== original) name = compressedName(name, file);
     const mime = file.type || 'application/octet-stream';
     // 1) 저장소에 바로 (Vercel 중계는 4.5MB 로 막혀서 큰 영상은 이 길로만)
     const p = await call<{ uploadUrl: string | null; key?: string; headers?: Record<string, string> }>('POST', '/files/presign', { mime, size: file.size }).catch(() => null);

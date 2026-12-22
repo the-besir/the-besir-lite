@@ -6,6 +6,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { StoreAccess } from '../auth/store-access';
 import { aiPostsLeft } from '../billing/limits';
 import { AccountService } from '../core/account.service';
+import { MediaCompressor } from '../files/media-compress';
 import { MetaClient, type PubMedia } from '../meta/meta.client';
 import { SnsService } from '../meta/sns.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -68,6 +69,7 @@ export class PostsService {
     private readonly meta: MetaClient,
     private readonly sns: SnsService,
     private readonly video: VideoRenderer,
+    private readonly compressor: MediaCompressor,
   ) {}
 
   /** AI 게시글 3안 (사람이 기다림) */
@@ -234,6 +236,8 @@ export class PostsService {
     try {
       const p = (await this.prisma.post.findUnique({ where: { id }, include: INC })) as Full | null;
       if (!p || p.status !== 'publishing') return;
+      // 올린 뒤 서버가 압축 중인 파일이면 끝날 때까지 (압축본을 올린다)
+      await this.compressor.wait(p.media.flatMap((m) => [m.url, m.sourceUrl ?? '']).filter(Boolean));
       if (!(await this.renderPending(p))) return;
       const media: PubMedia[] = [...p.media].sort((a, b) => a.order - b.order).map((m) => ({ url: m.url, video: m.kind === 'video' }));
       // 인스타 피드용 사진: 비율(4:5 ~ 1.91:1) · JPEG 로 맞춘 사본 (필요할 때 한 번만 만든다)

@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createHash, createHmac } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createWriteStream } from 'node:fs';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { dirname, join, resolve } from 'node:path';
 import { apiUrl, env } from '../common/env';
 
@@ -68,6 +72,16 @@ export class StorageService {
     return bases.some((b) => url.startsWith(b)) && !url.includes('..');
   }
 
+  /** 우리 저장소 주소 → 파일 키 (같은 키에 다시 쓸 때). 우리 것이 아니면 null */
+  keyOf(url: string): string | null {
+    if (!this.isOwnUrl(url)) return null;
+    const bases = [`${apiUrl()}/uploads/`];
+    const s3 = this.s3;
+    if (s3) bases.push(`${s3.publicUrl}/`);
+    const b = bases.find((x) => url.startsWith(x));
+    return b ? decodeURIComponent(url.slice(b.length).split('?')[0]) : null;
+  }
+
   /** 공개 주소 → 내용 (AI 작업자에게 사진을 넘길 때) */
   async read(url: string): Promise<Buffer> {
     const local = `${apiUrl()}/uploads/`;
@@ -75,6 +89,15 @@ export class StorageService {
     const r = await fetch(url, { signal: AbortSignal.timeout(30_000) });
     if (!r.ok) throw new Error(`파일을 받지 못했어요 (${r.status})`);
     return Buffer.from(await r.arrayBuffer());
+  }
+
+  /** 공개 주소 → 디스크 파일 (큰 영상: 메모리에 다 올리지 않고 흘려 받는다) */
+  async download(url: string, path: string, timeoutMs = 10 * 60_000): Promise<void> {
+    const local = `${apiUrl()}/uploads/`;
+    if (url.startsWith(local)) return copyFile(join(StorageService.localDir(), url.slice(local.length)), path);
+    const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!r.ok || !r.body) throw new Error(`파일을 받지 못했어요 (${r.status})`);
+    await pipeline(Readable.fromWeb(r.body as unknown as WebReadableStream<Uint8Array>), createWriteStream(path));
   }
 
   /** data:image/png;base64,... → 저장 주소 */

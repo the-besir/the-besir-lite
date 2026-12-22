@@ -1,6 +1,7 @@
 'use client';
 
 /** 운영자 콘솔 API (docs/API.md '운영자') */
+import { compressImage, compressedName } from '@lite/ui';
 import type { AdminConnection, AdminOwner, AdminSummary, AiUsageRow, Connection, JobRow, Payment, PlanKey, PostTemplate, Store, SubscriptionStatus, ToneTemplate, Worker } from '@lite/shared';
 
 export interface OwnerDetail {
@@ -82,7 +83,11 @@ const server: AdminApi = {
   postTemplates: () => call('GET', '/admin/templates/post'),
   savePostTemplate: (id, v) => (id ? call('PATCH', `/admin/templates/post/${id}`, v) : call('POST', '/admin/templates/post', v)),
   deletePostTemplate: (id) => call('DELETE', `/admin/templates/post/${id}`),
-  upload: (file) => sendFile('/files', file),
+  // 사진은 올리기 전에 줄인다 (비용). 영상은 서버가 올린 뒤 압축한다
+  upload: async (file) => {
+    const c = await compressImage(file);
+    return sendFile('/files', c === file ? file : new File([c], compressedName(file.name, c), { type: c.type }));
+  },
 };
 
 export const api: AdminApi = server;

@@ -3,6 +3,7 @@ import { AiPlanner } from '../ai/ai-planner.service';
 import { AiQueue } from '../ai/ai-queue.service';
 import { ClaudeClient } from '../ai/claude.client';
 import { StoreAccess } from '../auth/store-access';
+import { MediaCompressor } from '../files/media-compress';
 import { StorageService } from '../files/storage.service';
 import { JobsService } from '../jobs/jobs.service';
 import { MetaClient } from '../meta/meta.client';
@@ -21,6 +22,7 @@ const SHARED = [
   JobsService,
   NotificationsService,
   StorageService,
+  MediaCompressor,
   StoreAccess,
   AiQueue,
   AiPlanner,

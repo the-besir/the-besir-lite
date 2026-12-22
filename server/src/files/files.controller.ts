@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { CurrentUser } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
+import { MediaCompressor } from './media-compress';
 import { StorageService } from './storage.service';
 
 const EXT: Record<string, string> = {
@@ -32,7 +33,9 @@ class CompleteDto {
 }
 
 const kindOf = (mime: string) => (mime.startsWith('video/') ? 'video' : 'image');
-const newKey = (userId: string, mime: string) => `media/${userId}/${Date.now()}-${randomBytes(6).toString('hex')}.${EXT[mime]}`;
+/** 영상은 형식과 상관없이 .mp4 키: 올린 뒤 서버가 같은 키에 mp4 로 압축해 덮어써서 주소가 바뀌지 않는다 */
+const newKey = (userId: string, mime: string) =>
+  `media/${userId}/${Date.now()}-${randomBytes(6).toString('hex')}.${kindOf(mime) === 'video' ? 'mp4' : EXT[mime]}`;
 
 /** 게시물 사진 · 영상 올리기 */
 @Controller('files')
@@ -40,6 +43,7 @@ export class FilesController {
   constructor(
     private readonly storage: StorageService,
     private readonly prisma: PrismaService,
+    private readonly compressor: MediaCompressor,
   ) {}
 
   /** 서버로 올리기 (100MB 까지, 로컬 저장 · 바로 올리기가 안 될 때) */
@@ -52,6 +56,7 @@ export class FilesController {
     const key = newKey(u.id, f.mimetype);
     const url = await this.storage.put(key, f.buffer, f.mimetype);
     await this.prisma.file.create({ data: { userId: u.id, key, url, mime: f.mimetype, size: f.size, kind } });
+    this.compressor.enqueue(url, f.mimetype, f.size);
     return { url, kind };
   }
 
@@ -79,6 +84,7 @@ export class FilesController {
     if (!url) throw new BadRequestException('바로 올리기를 쓰지 않는 서버예요.');
     const kind = kindOf(d.mime);
     await this.prisma.file.create({ data: { userId: u.id, key: d.key, url, mime: d.mime, size: d.size, kind } });
+    this.compressor.enqueue(url, d.mime, d.size);
     return { url, kind };
   }
 

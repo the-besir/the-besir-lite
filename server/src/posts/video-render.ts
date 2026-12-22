@@ -29,7 +29,7 @@ export function ffmpegArgs(src: string, overlay: string, out: string, ratio: Tem
     '-map', '0:a?',
     '-c:v', 'libx264',
     '-preset', 'veryfast',
-    '-crf', '22',
+    '-crf', '26',
     '-profile:v', 'high',
     '-c:a', 'aac',
     '-b:a', '128k',
@@ -51,7 +51,7 @@ export function igImageArgs(src: string, out: string): string[] {
     '-vf',
     "crop=w='min(iw,ih*1.91)':h='min(ih,iw*1.25)',scale='min(1440,iw)':-2",
     '-frames:v', '1',
-    '-q:v', '2',
+    '-q:v', '3',
     out,
   ];
 }
@@ -76,7 +76,7 @@ export class VideoRenderer {
       const src = join(dir, 'src.mp4');
       const ov = join(dir, 'overlay.png');
       const out = join(dir, 'out.mp4');
-      await writeFile(src, await this.storage.read(d.source));
+      await this.storage.download(d.source, src);
       await writeFile(ov, await this.storage.read(d.overlay));
       await this.run(ffmpegArgs(src, ov, out, d.ratio));
       return await this.storage.put(`rendered/${randomUUID()}.mp4`, await readFile(out), 'video/mp4');
@@ -92,7 +92,7 @@ export class VideoRenderer {
     try {
       const src = join(dir, 'src');
       const out = join(dir, 'out.jpg');
-      await writeFile(src, await this.storage.read(url));
+      await this.storage.download(url, src);
       await this.run(igImageArgs(src, out));
       return await this.storage.put(`rendered/${randomUUID()}.jpg`, await readFile(out), 'image/jpeg');
     } finally {

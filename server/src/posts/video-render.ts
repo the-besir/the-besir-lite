@@ -40,6 +40,22 @@ export function ffmpegArgs(src: string, overlay: string, out: string, ratio: Tem
   ];
 }
 
+/**
+ * ffmpeg 인자: 인스타 피드용 사진. 인스타 피드는 4:5(세로) ~ 1.91:1(가로) 비율 · JPEG 만 받는다.
+ * 범위를 벗어나면 인스타 앱처럼 가운데를 잘라 맞추고(범위 안이면 그대로), 가로 1440 이하 JPEG 로 바꾼다.
+ */
+export function igImageArgs(src: string, out: string): string[] {
+  return [
+    '-y',
+    '-i', src,
+    '-vf',
+    "crop=w='min(iw,ih*1.91)':h='min(ih,iw*1.25)',scale='min(1440,iw)':-2",
+    '-frames:v', '1',
+    '-q:v', '2',
+    out,
+  ];
+}
+
 /** 게시글 영상에 템플릿 입히기 (서버의 ffmpeg) */
 @Injectable()
 export class VideoRenderer {
@@ -64,6 +80,21 @@ export class VideoRenderer {
       await writeFile(ov, await this.storage.read(d.overlay));
       await this.run(ffmpegArgs(src, ov, out, d.ratio));
       return await this.storage.put(`rendered/${randomUUID()}.mp4`, await readFile(out), 'video/mp4');
+    } finally {
+      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+
+  /** 인스타 피드에 맞는 사진 주소 (비율 맞춤 + JPEG). 우리 저장소 파일이 아니면 그대로 */
+  async igImage(url: string): Promise<string> {
+    if (!this.storage.isOwnUrl(url)) return url;
+    const dir = await mkdtemp(join(tmpdir(), 'lite-igimg-'));
+    try {
+      const src = join(dir, 'src');
+      const out = join(dir, 'out.jpg');
+      await writeFile(src, await this.storage.read(url));
+      await this.run(igImageArgs(src, out));
+      return await this.storage.put(`rendered/${randomUUID()}.jpg`, await readFile(out), 'image/jpeg');
     } finally {
       await rm(dir, { recursive: true, force: true }).catch(() => undefined);
     }

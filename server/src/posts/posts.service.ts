@@ -214,6 +214,20 @@ export class PostsService {
       if (!p || p.status !== 'publishing') return;
       if (!(await this.renderPending(p))) return;
       const media: PubMedia[] = [...p.media].sort((a, b) => a.order - b.order).map((m) => ({ url: m.url, video: m.kind === 'video' }));
+      // 인스타 피드용 사진: 비율(4:5 ~ 1.91:1) · JPEG 로 맞춘 사본 (필요할 때 한 번만 만든다)
+      let feedMedia: PubMedia[] | null = null;
+      const igFeedMedia = async () =>
+        (feedMedia ??= await Promise.all(
+          media.map(async (m) => {
+            if (m.video) return m;
+            try {
+              return { ...m, url: await this.video.igImage(m.url) };
+            } catch (e) {
+              this.logger.warn(`인스타 사진 맞추기 실패 ${id}: ${(e as Error).message}`);
+              return m;
+            }
+          }),
+        ));
       const ig = await this.sns.connectionFor(p.storeId, 'ig');
       const th = await this.sns.connectionFor(p.storeId, 'th');
       for (const t of p.targets.filter((t) => t.status === 'pending')) {
@@ -231,7 +245,9 @@ export class PostsService {
           const r =
             ch === 'th'
               ? await this.meta.publishThreads(o, media, t.caption)
-              : await this.meta.publishInstagram(o, ch === 'reel' ? 'reel' : ch === 'story' ? 'story' : 'feed', media, t.caption);
+              : ch === 'ig'
+                ? await this.meta.publishInstagram(o, 'feed', await igFeedMedia(), t.caption)
+                : await this.meta.publishInstagram(o, ch === 'reel' ? 'reel' : 'story', media, t.caption);
           await this.prisma.postTarget.update({
             where: { id: t.id },
             data: { status: 'done', url: r.url, externalId: r.id, error: null, doneAt: new Date() },

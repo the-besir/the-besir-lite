@@ -85,7 +85,7 @@ export class NaverPlacesService {
     if (!username.trim() || !password) throw new BadRequestException('네이버 아이디와 비밀번호를 적어 주세요.');
     let store = newStore ? null : await this.prisma.store.findFirst({ where: { ownerId: u.id, deletedAt: null }, orderBy: { createdAt: 'asc' } });
     if (newStore) {
-      const plan = await this.account.plan(u.id);
+      const plan = await this.account.setupPlan(u.id);
       const ok = canAddStore(plan, await this.prisma.store.count({ where: { ownerId: u.id, deletedAt: null } }));
       if (!ok.ok) throw new ForbiddenException(ok.reason);
     }
@@ -120,7 +120,7 @@ export class NaverPlacesService {
         });
         continue;
       }
-      const plan = await this.account.plan(ownerId);
+      const plan = await this.account.setupPlan(ownerId);
       const count = await this.prisma.store.count({ where: { ownerId, deletedAt: null } });
       if (plan.stores != null && count >= plan.stores) {
         skipped++;

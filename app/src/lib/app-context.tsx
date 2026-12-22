@@ -18,6 +18,8 @@ interface AppCtx {
 
 const Ctx = createContext<AppCtx | null>(null);
 const KEY = 'lite.store';
+/** 튜토리얼 중에도 열 수 있는 화면 (인스타 · 스레드 로그인에서 돌아오는 곳, 네이버 인증 이어 하기) */
+const SETUP_OK = ['/settings/connections', '/settings/billing'];
 /** 결제 전에도 열 수 있는 화면 */
 const UNPAID_OK = ['/settings/plan', '/settings/billing', '/settings/notifications'];
 
@@ -28,14 +30,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const path = usePathname();
 
-  // 가입 정보(이름 · 성별 · 연령대 · 연락처)가 빠졌으면 그것부터, 결제 전이면 요금제부터, 매장이 없으면 네이버 연결부터.
-  // 결제 전에는 설정 · 요금제 · 결제 화면만 열 수 있다 (무료 요금제 없음, 서버도 402 로 막는다)
+  // 순서: 가입 정보(이름 · 성별 · 연령대 · 연락처) → 처음 시작 튜토리얼(홈: 카드 → 네이버 → 인스타 → 스레드) → 결제(요금제 화면).
+  // 튜토리얼 중에는 홈과 그 단계에 필요한 화면만, 결제 전에는 설정 · 요금제 · 결제수단 · 알림만 열린다 (서버도 402 로 막는다)
   useEffect(() => {
-    if (me.data && !me.data.profileComplete) router.replace('/signup');
-    else if (me.data && me.data.role !== 'OPERATOR' && !isPaidPlan(me.data.subscription?.plan)) {
-      if (path !== '/settings' && !UNPAID_OK.some((p) => path === p || path.startsWith(p + '/'))) router.replace('/settings/plan');
-    } else if (stores.data && stores.data.length === 0) router.replace('/onboarding');
-  }, [me.data, stores.data, router, path]);
+    const m = me.data;
+    if (!m) return;
+    const under = (list: string[]) => list.some((p) => path === p || path.startsWith(p + '/'));
+    if (!m.profileComplete) router.replace('/signup');
+    else if (!m.setup.done) {
+      if (path !== '/' && path !== '/settings' && !under(SETUP_OK)) router.replace('/');
+    } else if (m.role !== 'OPERATOR' && !isPaidPlan(m.subscription?.plan)) {
+      if (path !== '/settings' && !under(UNPAID_OK)) router.replace('/settings/plan');
+    }
+  }, [me.data, router, path]);
 
   useEffect(() => {
     const list = stores.data;

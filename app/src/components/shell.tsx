@@ -25,6 +25,13 @@ const NAV: NavItem[] = [
   { href: '/settings', label: '설정', icon: Settings },
 ];
 
+/** 처음 시작 튜토리얼 중에는 홈 · 설정만 보인다 */
+function useNav() {
+  const { me } = useApp();
+  const setup = !me || me.setup.done;
+  return setup ? NAV : NAV.filter((n) => n.href === '/' || n.href === '/settings');
+}
+
 function useActive() {
   const path = usePathname();
   return (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(href + '/'));
@@ -56,6 +63,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function Sidebar({ onStore }: { onStore: () => void }) {
   const active = useActive();
+  const nav = useNav();
   const todo = useTodo();
   const { store, me } = useApp();
   const router = useRouter();
@@ -67,13 +75,15 @@ function Sidebar({ onStore }: { onStore: () => void }) {
       <div className="px-3">
         <StoreButton store={store} onClick={onStore} className="w-full" />
       </div>
-      <div className="px-3 pt-4">
-        <Button block onClick={() => router.push('/posts/new')}>
-          <Sparkles className="size-4" /> AI 게시글 만들기
-        </Button>
-      </div>
+      {(!me || me.setup.done) && (
+        <div className="px-3 pt-4">
+          <Button block onClick={() => router.push('/posts/new')}>
+            <Sparkles className="size-4" /> AI 게시글 만들기
+          </Button>
+        </div>
+      )}
       <nav className="mt-3 flex flex-col gap-0.5 px-3">
-        {NAV.map((n) => {
+        {nav.map((n) => {
           const on = active(n.href);
           return (
             <Link
@@ -159,11 +169,12 @@ function MobileHeader({ onStore }: { onStore: () => void }) {
 
 function TabBar() {
   const active = useActive();
+  const nav = useNav();
   const todo = useTodo();
   return (
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card/92 backdrop-blur-xl lg:hidden">
       <div className="mx-auto flex h-[62px] max-w-lg">
-        {NAV.filter((n) => !n.desktopOnly).map((n) => {
+        {nav.filter((n) => !n.desktopOnly).map((n) => {
           const on = active(n.href);
           const count = n.badge ? todo[n.badge] : 0;
           return (

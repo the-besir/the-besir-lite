@@ -36,7 +36,7 @@ export function canAddStore(plan: PlanMeta, current: number): { ok: boolean; ext
   return {
     ok: false,
     extra: false,
-    reason: plan.key === 'free' ? '요금제를 결제하면 매장을 연결할 수 있어요.' : `${plan.name} 요금제는 매장 ${plan.stores}개까지예요.`,
+    reason: plan.key === 'free' ? '먼저 홈에서 카드(토스 브랜드페이)를 등록해 주세요.' : `${plan.name} 요금제는 매장 ${plan.stores}개까지예요.`,
   };
 }
 
@@ -64,7 +64,7 @@ export function allowsChannel(plan: PlanMeta, ch: ChannelKey, salesAddon = false
 }
 
 export function channelBlockedReason(plan: PlanMeta, ch: ChannelKey): string {
-  if (plan.key === 'free') return `요금제를 결제하면 ${CHANNELS[ch].label}을(를) 연결할 수 있어요.`;
+  if (plan.key === 'free') return '먼저 홈에서 카드(토스 브랜드페이)를 등록해 주세요.';
   return `${CHANNELS[ch].label} 연결은 지금 요금제(${plan.name})로는 쓸 수 없어요.`;
 }
 

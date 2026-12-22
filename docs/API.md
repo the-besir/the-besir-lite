@@ -11,7 +11,7 @@
 | POST | `/auth/oauth/:provider` (kakao · naver, 아이폰 앱만 apple) | `{ code, redirectUri }` | `{ token, me: Me, isNew, linked }` — 카카오 · 네이버에서 이름 · 성별 · 연령대 · 휴대폰을 받는다 (기존 회원은 빈 칸만 채움). 로그인 수단은 `Account`(User 1:N). 처음 쓰는 로그인 수단이 준 연락처가 **카카오 · 네이버가 확인해 준 연락처(phoneVerified)** 와 같은 사장님이 있으면 그 사람에 붙인다(`linked: true`). 직접 입력한 번호와는 합치지 않는다 |
 | POST | `/auth/operator/google` (운영자 콘솔) | `{ code, redirectUri }` | `{ token, me }` — 운영자만. 처음이면 `ADMIN_EMAILS` · `ADMIN_EMAIL_DOMAINS` 에 맞을 때 운영자로 만든다. 사장님 계정은 안 만든다. 토큰은 로그인마다 따로라 여러 곳 동시 사용 |
 | POST | `/auth/dev-login` (`AUTH_DEV=on` 일 때만) | `{ email, name?, role? }` | `{ token, me }` |
-| GET | `/me` | | `Me` (`logins`: 묶인 로그인 수단, `profileComplete` 가 false 면 앱이 `/signup` 으로) |
+| GET | `/me` | | `Me` (`logins`: 묶인 로그인 수단, `profileComplete` 가 false 면 앱이 `/signup` 으로, `setup`: 처음 시작 튜토리얼 카드 · 네이버 · 인스타 · 스레드 상태와 `done`) |
 | PUT | `/me/profile` | `{ name, gender: M\|F, ageRange: "30-39" 등, phone }` | `Me` — 소셜에서 못 받은 가입 정보 (모두 필수) |
 | DELETE | `/me` | | 탈퇴 (연결 · 비번 · 세션 삭제, 맥 프로필 삭제 작업) |
 

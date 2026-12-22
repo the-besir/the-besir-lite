@@ -70,7 +70,7 @@ export class ConnectionsService {
     const meta = CHANNELS[ch];
     if (meta.auth !== 'password') throw new BadRequestException(`${josa(meta.label, '은/는')} 로그인 버튼으로 연결해 주세요.`);
     if (!channelsUpTo(litePhase()).some((c) => c.key === ch)) throw new BadRequestException(`${meta.label} 연결은 아직 준비 중이에요.`);
-    const plan = await this.account.plan(store.ownerId);
+    const plan = await this.account.setupPlan(store.ownerId);
     if (!allowsChannel(plan, ch)) throw new ForbiddenException(channelBlockedReason(plan, ch));
     const kind = kindFor(ch, 'login');
     if (!kind) throw new BadRequestException('이 채널은 연결할 수 없어요.');
@@ -158,7 +158,7 @@ export class ConnectionsService {
   async oauthStart(u: AuthUser, channel: string, storeId: string) {
     if (channel !== 'ig' && channel !== 'th') throw new BadRequestException('인스타 · 스레드만 로그인으로 연결해요.');
     const store = await this.access.store(u, storeId);
-    const plan = await this.account.plan(store.ownerId);
+    const plan = await this.account.setupPlan(store.ownerId);
     if (!allowsChannel(plan, channel)) throw new ForbiddenException(channelBlockedReason(plan, channel));
     const a = this.app(channel);
     const state = this.jwt.sign({ typ: 'oauth', ch: channel, storeId, uid: u.id } satisfies OauthState, { expiresIn: '15m' });

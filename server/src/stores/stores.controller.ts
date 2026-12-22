@@ -62,6 +62,7 @@ export class StoresController {
   ) {}
 
   /** 처음 연결: 스마트플레이스 네이버 계정 → 맥미니가 매장 목록을 읽어 매장을 만든다 (매장 등록 화면 없음) */
+  @Member() // 튜토리얼 2단계 (결제 전, 카드 등록 뒤)
   @Post('naver/connect')
   naverConnect(@CurrentUser() u: AuthUser, @Body() d: NaverConnectDto) {
     return this.naver.connect(u, d.username, d.password, d.newStore);
@@ -74,6 +75,7 @@ export class StoresController {
     return this.svc.list(u);
   }
 
+  @Member()
   @Get('places/search')
   places(@Query('q') q?: string) {
     return q?.trim() ? searchPlaces(q.trim().slice(0, 60)) : [];

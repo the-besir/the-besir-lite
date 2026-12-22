@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import type { AgeRange, Gender, LoginProvider, Me, ProfileInput, Subscription as SubView } from '@lite/shared';
+import { PLANS, type AgeRange, type Gender, type LoginProvider, type Me, type PlanMeta, type ProfileInput, type SetupChannel, type SetupState, type Subscription as SubView } from '@lite/shared';
 import { phoneOf } from '../auth/oauth-providers';
 import type { Subscription } from '@prisma/client';
 import { effectivePlan } from '../billing/limits';
@@ -24,6 +24,39 @@ export class AccountService {
 
   async plan(userId: string) {
     return effectivePlan(await this.sub(userId));
+  }
+
+  /**
+   * 채널 연결 · 매장 만들기에 쓰는 요금제. 튜토리얼(카드 → 네이버 → 인스타 → 스레드)은 결제 전에 하므로,
+   * 결제 전이라도 카드를 등록했으면 구독 요금제 기준으로 연결을 허락한다. 카드도 없으면 free (연결 막힘)
+   */
+  async setupPlan(userId: string): Promise<PlanMeta> {
+    const p = await this.plan(userId);
+    if (p.key !== 'free') return p;
+    return (await this.hasCard(userId)) ? PLANS.plus : p;
+  }
+
+  async hasCard(userId: string) {
+    const bm = await this.prisma.billingMethod.findUnique({ where: { userId }, select: { methodKeyEnc: true, last4: true } });
+    return !!(bm?.methodKeyEnc || bm?.last4);
+  }
+
+  /** 처음 시작 튜토리얼 상태. 운영자 · 심사 계정은 건너뛴다 */
+  async setup(u: { id: string; role: string; email: string | null }): Promise<SetupState> {
+    if (u.role !== 'OWNER' || isReviewEmail(u.email)) return { card: true, naver: 'connected', ig: 'connected', th: 'connected', done: true };
+    const [card, conns] = await Promise.all([
+      this.hasCard(u.id),
+      this.prisma.connection.findMany({ where: { store: { ownerId: u.id, deletedAt: null }, channel: { in: ['naver', 'ig', 'th'] } }, select: { channel: true, status: true } }),
+    ]);
+    const best = (ch: string): SetupChannel => {
+      const st = conns.filter((c) => c.channel === ch).map((c) => c.status as string);
+      if (st.includes('connected')) return 'connected';
+      if (st.includes('challenge') || st.includes('needs_login') || st.includes('error')) return 'action';
+      if (st.includes('connecting')) return 'connecting';
+      return 'none';
+    };
+    const s = { card, naver: best('naver'), ig: best('ig'), th: best('th') };
+    return { ...s, done: s.card && s.naver === 'connected' && s.ig === 'connected' && s.th === 'connected' };
   }
 
   /** 매장 주인의 요금제 */
@@ -85,6 +118,7 @@ export class AccountService {
       logins: [...new Set(u.accounts.map((a) => a.provider))].filter((p): p is LoginProvider => p === 'kakao' || p === 'naver' || p === 'apple'),
       profileComplete: profileComplete({ ...u, providers: u.accounts.map((a) => a.provider) }),
       subscription: await this.subscriptionView(u.id),
+      setup: await this.setup(u),
     };
   }
 
@@ -101,6 +135,9 @@ export class AccountService {
     return this.me(userId);
   }
 }
+
+/** 심사용 아이디 로그인 계정 (review-login.ts 의 reviewEmail) */
+export const isReviewEmail = (email: string | null | undefined) => !!email?.toLowerCase().endsWith('@review.the-besir.com');
 
 /**
  * 가입 정보가 다 찼는지. 운영자는 없어도 된다.

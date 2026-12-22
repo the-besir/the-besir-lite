@@ -9,6 +9,9 @@ import type { PlanKey } from './plans';
 
 export type Role = 'OWNER' | 'OPERATOR';
 
+/** 사장님 로그인 수단 */
+export type LoginProvider = 'kakao' | 'naver' | 'apple';
+
 export interface Me {
   id: string;
   name: string;
@@ -19,6 +22,8 @@ export interface Me {
   gender: Gender | null;
   ageRange: AgeRange | null;
   /** 이름 · 성별 · 연령대 · 연락처를 다 받았는지 (아니면 가입 정보 화면부터) */
+  /** 이 사람에 묶인 로그인 수단 (연락처가 같으면 카카오 · 네이버가 한 사람으로 묶인다) */
+  logins: LoginProvider[];
   profileComplete: boolean;
   subscription: Subscription;
 }

@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Req, Res, 
 import { JwtService } from '@nestjs/jwt';
 import { IsOptional, IsString, Length, MaxLength } from 'class-validator';
 import type { Request, Response } from 'express';
-import { CurrentUser, Public } from '../auth/auth.decorators';
+import { CurrentUser, Paid, Public } from '../auth/auth.decorators';
 import type { AuthUser, JwtPayload } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { ConnectionsService } from './connections.service';
@@ -16,6 +16,8 @@ class AnswerDto {
   @IsOptional() @IsString() @MaxLength(40) answer?: string;
 }
 
+/** 결제한 사장님만 (auth.decorators.ts) */
+@Paid()
 @Controller()
 export class ConnectionsController {
   constructor(

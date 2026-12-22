@@ -160,7 +160,7 @@ export class BillingService {
     return this.account.subscriptionView(u.id);
   }
 
-  /** 해지: 다음 결제일까지 쓰고 무료로. 체험 중이면 바로 무료 */
+  /** 해지: 다음 결제일까지 쓰고 결제 전 상태(free)로. 체험 중이면 바로 */
   async cancel(u: AuthUser) {
     const s = await this.account.sub(u.id);
     if (s.status === 'trialing')
@@ -211,13 +211,13 @@ export class BillingService {
   // ───────── 매일 09시 루틴
 
   async renewDue(now = new Date()) {
-    // 체험 끝: 무료로 (자동 결제 없음)
+    // 체험 끝: 결제 전 상태로 (자동 결제 없음)
     const trials = await this.prisma.subscription.findMany({ where: { status: 'trialing', trialEndsAt: { lte: now } } });
     for (const s of trials) {
       await this.prisma.subscription.update({ where: { id: s.id }, data: { plan: 'free', status: 'free' } });
       await this.notes.notify(s.userId, 'billing.trial-ended', {
-        title: '무료 체험이 끝났어요',
-        body: '무료 요금제로 바뀌었어요. 웹에서 요금제를 골라 계속 쓸 수 있어요.',
+        title: '체험 기간이 끝났어요',
+        body: '웹에서 요금제를 결제하면 이어서 쓸 수 있어요.',
         link: '/settings/billing',
       });
     }
@@ -236,7 +236,7 @@ export class BillingService {
     return { trials: trials.length, paid, failed, downgraded };
   }
 
-  /** 한 구독 갱신: 해지 예약이면 무료로, 아니면 결제. 실패하면 1 · 3 · 5일 뒤 다시, 그 뒤 무료로 */
+  /** 한 구독 갱신: 해지 예약이면 결제 전 상태로, 아니면 결제. 실패하면 1 · 3 · 5일 뒤 다시, 그 뒤 결제 전 상태로 */
   private async renewOne(s: Subscription, now = new Date()): Promise<'paid' | 'failed' | 'free'> {
     const toFree = async (why: string) => {
       await this.prisma.subscription.update({
@@ -265,8 +265,8 @@ export class BillingService {
     const next = nextRetryAt(dueAt, failures);
     if (!next) {
       await this.notes.notify(s.userId, 'billing.downgraded', {
-        title: '결제가 계속 실패해 무료 요금제로 바뀌었어요',
-        body: '데이터는 그대로예요. 결제수단을 바꾸고 다시 구독해 주세요.',
+        title: '결제가 계속 실패해 이용이 멈췄어요',
+        body: '데이터는 그대로예요. 결제수단을 바꾸고 다시 결제하면 이어서 쓸 수 있어요.',
         link: '/settings/billing',
       });
       return toFree('payment_failed');

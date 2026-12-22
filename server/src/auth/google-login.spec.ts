@@ -78,13 +78,19 @@ describe('operatorAllowed', () => {
 
 describe('AuthService.operatorFromGoogle', () => {
   const G = { id: 'g1', email: 'ops@lite.dev', name: '운영', avatarUrl: null, hd: null };
-  function make(users: Record<string, unknown>[]) {
+  type U = { id: string; role: string; email?: string; deletedAt?: Date | null; avatarUrl?: string | null; google?: string };
+  function make(users: U[]) {
     const prisma = {
-      user: {
-        findFirst: jest.fn(({ where }: { where: Record<string, unknown> }) => {
-          if (where.googleId === 'g1') return Promise.resolve(users.find((u) => u.googleId === 'g1') ?? null);
-          return Promise.resolve(users.find((u) => u.role === 'OPERATOR' && !u.googleId && !u.deletedAt && u.email === 'ops@lite.dev') ?? null);
+      account: {
+        findUnique: jest.fn(({ where }: { where: { provider_providerId: { providerId: string } } }) => {
+          const u = users.find((x) => x.google === where.provider_providerId.providerId);
+          return Promise.resolve(u ? { id: 'a-' + u.id, user: u } : null);
         }),
+        update: jest.fn(() => Promise.resolve({})),
+        create: jest.fn(() => Promise.resolve({})),
+      },
+      user: {
+        findFirst: jest.fn(() => Promise.resolve(users.find((u) => u.role === 'OPERATOR' && !u.google && !u.deletedAt && u.email === 'ops@lite.dev') ?? null)),
         update: jest.fn(({ where, data }: { where: { id: string }; data: object }) => Promise.resolve({ ...users.find((u) => u.id === where.id), ...data })),
         create: jest.fn(({ data }: { data: Record<string, unknown> }) => Promise.resolve({ id: 'new', ...data })),
       },
@@ -99,20 +105,22 @@ describe('AuthService.operatorFromGoogle', () => {
   afterEach(() => (process.env = { ...OLD }));
 
   it('logs in an operator already linked to this Google account', async () => {
-    const { svc, prisma } = make([{ id: 'u1', role: 'OPERATOR', googleId: 'g1' }]);
+    const { svc, prisma } = make([{ id: 'u1', role: 'OPERATOR', google: 'g1' }]);
     await expect(svc.operatorFromGoogle(G)).resolves.toMatchObject({ token: 'tok', me: { id: 'u1' } });
     expect(prisma.user.create).not.toHaveBeenCalled();
   });
   it('links Google to an existing operator with the same email', async () => {
-    const { svc, prisma } = make([{ id: 'u2', role: 'OPERATOR', googleId: null, email: 'ops@lite.dev' }]);
+    const { svc, prisma } = make([{ id: 'u2', role: 'OPERATOR', email: 'ops@lite.dev' }]);
     await expect(svc.operatorFromGoogle(G)).resolves.toMatchObject({ me: { id: 'u2' } });
-    expect(prisma.user.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ googleId: 'g1' }) }));
+    expect(prisma.account.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ userId: 'u2', provider: 'google', providerId: 'g1' }) }));
   });
   it('creates an operator only when allowed', async () => {
     process.env.ADMIN_EMAILS = 'ops@lite.dev';
     const { svc, prisma } = make([]);
     await svc.operatorFromGoogle(G);
-    expect(prisma.user.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ role: 'OPERATOR', googleId: 'g1' }) }));
+    expect(prisma.user.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ role: 'OPERATOR', accounts: { create: expect.objectContaining({ provider: 'google', providerId: 'g1' }) } }) }),
+    );
   });
   it('refuses strangers and never creates an owner', async () => {
     process.env.ADMIN_EMAILS = '';
@@ -121,7 +129,7 @@ describe('AuthService.operatorFromGoogle', () => {
     expect(prisma.user.create).not.toHaveBeenCalled();
   });
   it('refuses a linked account that is no longer an operator', async () => {
-    const { svc } = make([{ id: 'u3', role: 'OWNER', googleId: 'g1' }]);
+    const { svc } = make([{ id: 'u3', role: 'OWNER', google: 'g1' }]);
     await expect(svc.operatorFromGoogle(G)).rejects.toThrow(/운영자로 등록되지 않은/);
   });
 });

@@ -27,7 +27,7 @@ export default function OwnersPage() {
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름 · 이메일 · 전화" className="pl-9" />
         </div>
         <div className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          {(['all', 'free', 'basic', 'pro', 'plus'] as const).map((p) => (
+          {(['all', 'free', 'plus'] as const).map((p) => (
             <Chip key={p} active={plan === p} onClick={() => setPlan(p)}>
               {p === 'all' ? '모든 요금제' : PLANS[p].name}
             </Chip>

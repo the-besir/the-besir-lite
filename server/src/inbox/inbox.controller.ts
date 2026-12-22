@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query 
 import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import type { InboxQuery } from '@lite/shared';
 import { AiQueue } from '../ai/ai-queue.service';
-import { CurrentUser } from '../auth/auth.decorators';
+import { CurrentUser, Paid } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { StoreAccess } from '../auth/store-access';
 import { PrismaService } from '../prisma/prisma.service';
@@ -22,6 +22,8 @@ class BulkDto {
   @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) ids!: string[];
 }
 
+/** 결제한 사장님만 (auth.decorators.ts) */
+@Paid()
 @Controller()
 export class InboxController {
   constructor(

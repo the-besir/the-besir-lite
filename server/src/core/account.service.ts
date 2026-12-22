@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import type { AgeRange, Gender, Me, ProfileInput, Subscription as SubView } from '@lite/shared';
+import type { AgeRange, Gender, LoginProvider, Me, ProfileInput, Subscription as SubView } from '@lite/shared';
 import { phoneOf } from '../auth/oauth-providers';
 import type { Subscription } from '@prisma/client';
 import { effectivePlan } from '../billing/limits';
@@ -57,7 +57,7 @@ export class AccountService {
       this.prisma.billingMethod.findUnique({ where: { userId } }),
     ]);
     const eff = effectivePlan(s);
-    // 체험이 끝났는데 루틴이 아직 안 돌았으면 화면에는 무료로
+    // 체험이 끝났는데 루틴이 아직 안 돌았으면 화면에는 결제 전으로
     const expiredTrial = s.status === 'trialing' && eff.key === 'free';
     return {
       plan: expiredTrial ? 'free' : (eff.key),
@@ -72,7 +72,7 @@ export class AccountService {
   }
 
   async me(userId: string): Promise<Me> {
-    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { accounts: { select: { provider: true } } } });
     return {
       id: u.id,
       name: u.name,
@@ -82,7 +82,8 @@ export class AccountService {
       phone: u.phone,
       gender: (u.gender as Gender | null) ?? null,
       ageRange: (u.ageRange as AgeRange | null) ?? null,
-      profileComplete: profileComplete(u),
+      logins: [...new Set(u.accounts.map((a) => a.provider))].filter((p): p is LoginProvider => p === 'kakao' || p === 'naver' || p === 'apple'),
+      profileComplete: profileComplete({ ...u, providers: u.accounts.map((a) => a.provider) }),
       subscription: await this.subscriptionView(u.id),
     };
   }
@@ -93,7 +94,10 @@ export class AccountService {
     const phone = phoneOf(d.phone);
     if (!name) throw new BadRequestException('이름을 적어 주세요.');
     if (!phone || !/^01\d-\d{3,4}-\d{4}$/.test(phone)) throw new BadRequestException('휴대폰 번호를 확인해 주세요.');
-    await this.prisma.user.update({ where: { id: userId }, data: { name: name.slice(0, 40), gender: d.gender, ageRange: d.ageRange, phone } });
+    const cur = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { phone: true, phoneVerified: true } });
+    // 직접 적은 번호는 확인 안 된 번호 (계정 합치기에 안 씀). 카카오 · 네이버가 준 번호를 그대로 두면 확인 상태 유지
+    const phoneVerified = cur.phone === phone && cur.phoneVerified;
+    await this.prisma.user.update({ where: { id: userId }, data: { name: name.slice(0, 40), gender: d.gender, ageRange: d.ageRange, phone, phoneVerified } });
     return this.me(userId);
   }
 }
@@ -104,12 +108,13 @@ export class AccountService {
  * 비즈 앱 · 카카오싱크가 되면 KAKAO_FULL_PROFILE=on 으로 네이버와 같이 4개 모두 필수 (다음 로그인 때 카카오가 빈 값을 채운다)
  */
 export function profileComplete(
-  u: { role: string; name: string; gender: string | null; ageRange: string | null; phone: string | null; kakaoId?: string | null; naverId?: string | null; appleId?: string | null },
+  u: { role: string; name: string; gender: string | null; ageRange: string | null; phone: string | null; providers?: string[] },
   kakaoFull = process.env.KAKAO_FULL_PROFILE === 'on',
 ) {
   if (u.role !== 'OWNER') return true;
   const named = !!(u.name?.trim() && u.name !== '사장님');
-  const kakaoOnly = !!u.kakaoId && !u.naverId && !u.appleId;
+  const p = u.providers ?? [];
+  const kakaoOnly = p.includes('kakao') && !p.includes('naver') && !p.includes('apple');
   if (kakaoOnly && !kakaoFull) return named;
   return !!(named && u.gender && u.ageRange && u.phone);
 }

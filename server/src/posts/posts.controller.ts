@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ArrayMaxSize, IsArray, IsIn, IsISO8601, IsObject, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 import type { PostChannel, PostMediaInput } from '@lite/shared';
-import { CurrentUser } from '../auth/auth.decorators';
+import { CurrentUser, Paid } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { PostsService } from './posts.service';
 
@@ -35,6 +35,8 @@ class UpdatePostDto {
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsISO8601() scheduledAt?: string | null;
 }
 
+/** 결제한 사장님만 (auth.decorators.ts) */
+@Paid()
 @Controller()
 export class PostsController {
   constructor(private readonly svc: PostsService) {}

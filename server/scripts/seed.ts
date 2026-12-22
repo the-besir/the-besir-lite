@@ -56,22 +56,17 @@ const DRAFTS = (body: string) => [
 ];
 
 async function main() {
-  const operator = await prisma.user.upsert({
-    where: { kakaoId: 'demo-operator' },
-    create: { role: 'OPERATOR', name: '운영자', email: 'ops@lite.dev', kakaoId: 'demo-operator', subscription: { create: {} } },
-    update: {},
-  });
-  const owner = await prisma.user.upsert({
-    where: { kakaoId: 'demo-owner' },
-    create: {
-      role: 'OWNER',
-      name: '김사장',
-      email: 'owner@lite.dev',
-      phone: '010-1234-5678',
-      kakaoId: 'demo-owner',
-      subscription: { create: { plan: 'pro', status: 'trialing', trialEndsAt: new Date(Date.now() + 10 * DAY) } },
-    },
-    update: {},
+  // 카카오 로그인 수단(Account)으로 찾고, 없으면 만든다
+  const byKakao = async (providerId: string, create: Omit<Prisma.UserCreateInput, 'accounts'>) =>
+    (await prisma.account.findUnique({ where: { provider_providerId: { provider: 'kakao', providerId } }, include: { user: true } }))?.user ??
+    prisma.user.create({ data: { ...create, accounts: { create: { provider: 'kakao', providerId } } } });
+  const operator = await byKakao('demo-operator', { role: 'OPERATOR', name: '운영자', email: 'ops@lite.dev', subscription: { create: {} } });
+  const owner = await byKakao('demo-owner', {
+    role: 'OWNER',
+    name: '김사장',
+    email: 'owner@lite.dev',
+    phone: '010-1234-5678',
+    subscription: { create: { plan: 'plus', status: 'trialing', trialEndsAt: new Date(Date.now() + 10 * DAY) } },
   });
   await prisma.store.deleteMany({ where: { ownerId: owner.id } });
 

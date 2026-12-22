@@ -1,7 +1,7 @@
 'use client';
 
 import { PLAN_KEYS, PLANS, won, type PlanKey } from '@lite/shared';
-import { Badge, Button, Card, Meter, Segmented, Sheet, cn, useToast } from '@lite/ui';
+import { Badge, Button, Card, Meter, Segmented, cn } from '@lite/ui';
 import { Check, ChevronRight, CreditCard, Minus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -9,7 +9,6 @@ import { useState } from 'react';
 import { PlanArt } from '@/components/plan-art';
 import { PageHeader } from '@/components/shell';
 import { api } from '@/lib/api';
-import { addPaymentMethod, brandpayEnabled } from '@/lib/brandpay';
 import { useApp } from '@/lib/app-context';
 import { invalidate, useQuery } from '@/lib/query';
 import { useBridge } from '@/lib/bridge';
@@ -27,37 +26,11 @@ const FEATURES: { label: string; get: (k: PlanKey) => string | boolean }[] = [
 
 export default function PlanPage() {
   const { me, refresh } = useApp();
-  const toast = useToast();
   const bridge = useBridge();
   const router = useRouter();
   const [cycle, setCycle] = useState<'monthly' | 'yearly'>('monthly');
-  const [confirm, setConfirm] = useState<PlanKey | null>(null);
-  const [busy, setBusy] = useState(false);
   const subQ = useQuery('subscription', () => api.subscription());
   const sub = subQ.data ?? me?.subscription;
-
-  async function change(plan: PlanKey) {
-    setBusy(true);
-    try {
-      // 유료로 바꾸는데 등록된 결제수단이 없으면 먼저 토스 브랜드페이로 등록
-      if (plan !== 'free' && !sub?.card) {
-        if (!brandpayEnabled() || !me) throw new Error('결제 준비 중이에요. 잠시 후 다시 시도해 주세요');
-        await addPaymentMethod(me.id);
-        const fresh = await api.syncBrandpay();
-        if (!fresh.card) throw new Error('결제수단 등록이 끝나지 않았어요. 다시 시도해 주세요');
-      }
-      await api.changePlan(plan, cycle);
-      invalidate('subscription');
-      invalidate('payments');
-      refresh();
-      setConfirm(null);
-      toast(`${PLANS[plan].name} 요금제로 바꿨어요`, { tone: 'ok' });
-    } catch (e) {
-      toast((e as Error).message, { tone: 'bad' });
-    } finally {
-      setBusy(false);
-    }
-  }
 
   if (!sub) return null;
   const cur = PLANS[sub.plan];
@@ -78,13 +51,13 @@ export default function PlanPage() {
         <p className="mt-1 text-sm text-ink-3">
           {sub.currentPeriodEnd && sub.plan !== 'free'
             ? `${sub.cancelAtPeriodEnd ? '이용 종료일' : '다음 결제일'} ${new Date(sub.currentPeriodEnd).toLocaleDateString('ko-KR')}`
-            : '무료 체험 기간은 없어요. 유료 요금제는 결제한 날부터 바로 쓸 수 있어요.'}
+            : '요금제를 결제하면 리뷰 답글 · 게시글 · 채널 연결을 바로 쓸 수 있어요.'}
         </p>
-        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+        {sub.plan !== 'free' && <div className="mt-5 grid gap-4 sm:grid-cols-3">
           <Usage label="AI 답글" used={sub.usage.aiReplies} max={cur.aiReplies} />
           <Usage label="AI 게시글" used={sub.usage.aiPosts} max={cur.aiPosts} />
           <Usage label="매장" used={sub.usage.stores} max={cur.stores} />
-        </div>
+        </div>}
         {sub.card && (
           <div className="mt-5 flex items-center gap-2 border-t border-line pt-4 text-sm text-ink-2">
             <Link href="/settings/billing" className="flex items-center gap-2 hover:text-ink">
@@ -107,25 +80,24 @@ export default function PlanPage() {
       ) : (
         <>
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-[17px] font-bold">요금제</h2>
+            <h2 className="text-[17px] font-bold">{sub.plan === 'free' ? '결제하고 시작하기' : '요금제'}</h2>
             <Segmented size="sm" value={cycle} onChange={setCycle} options={[{ value: 'monthly', label: '월간' }, { value: 'yearly', label: '연간 2개월 무료' }]} />
           </div>
-          <div className="scrollbar-none -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
+          <div className="scrollbar-none -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-[minmax(0,420px)] lg:overflow-visible lg:px-0">
             {PLAN_KEYS.map((k) => {
               const p = PLANS[k];
               const isCur = k === sub.plan;
               const price = cycle === 'yearly' ? Math.round(p.yearly / 12) : p.monthly;
               return (
-                <Card key={k} className={cn('relative flex w-[78%] shrink-0 snap-center flex-col p-5 sm:w-[46%] lg:w-auto', p.highlight && 'ring-2 ring-brand')}>
-                  {p.highlight && <span className="absolute -top-3 left-5 rounded-full bg-brand px-2.5 py-1 text-xs font-bold text-white">가장 많이 써요</span>}
-                  <PlanArt plan={k} className="mb-4 h-24 w-full" />
+                <Card key={k} className={cn('relative flex w-full shrink-0 flex-col p-5 sm:max-w-[420px] lg:w-auto', p.highlight && 'ring-2 ring-brand')}>
+                                    <PlanArt plan={k} className="mb-4 h-24 w-full" />
                   <p className="text-[15px] font-bold">{p.name}</p>
                   <p className="mt-0.5 text-xs text-ink-3">{p.tagline}</p>
                   <p className="mt-4">
                     <span className="text-[28px] font-extrabold tracking-tight">{price === 0 ? '0' : price.toLocaleString('ko-KR')}</span>
                     <span className="text-sm font-semibold text-ink-3">원 / 월</span>
                   </p>
-                  <p className="h-4 text-xs text-ink-3">{cycle === 'yearly' && p.yearly > 0 ? `연 ${won(p.yearly)} 결제` : ''}</p>
+                  <p className="h-4 text-xs text-ink-3">{cycle === 'yearly' ? `연 ${won(p.yearly)} 한 번 결제 · ${won(p.monthly * 12 - p.yearly)} 할인` : ''}</p>
                   <ul className="mt-4 flex flex-1 flex-col gap-2">
                     {FEATURES.map((f) => {
                       const v = f.get(k);
@@ -138,39 +110,18 @@ export default function PlanPage() {
                       );
                     })}
                   </ul>
-                  <Button className="mt-5" block variant={isCur ? 'secondary' : p.highlight ? 'primary' : 'outline'} disabled={isCur} onClick={() => (k === 'free' ? setConfirm(k) : router.push(`/settings/plan/checkout?plan=${k}&cycle=${cycle}`))}>
-                    {isCur ? '지금 요금제' : k === 'free' ? '무료로 바꾸기' : '시작하기'}
+                  <Button className="mt-5" block variant={isCur ? 'secondary' : p.highlight ? 'primary' : 'outline'} disabled={isCur} onClick={() => router.push(`/settings/plan/checkout?plan=${k}&cycle=${cycle}`)}>
+                    {isCur ? '지금 요금제' : '결제하고 시작하기'}
                   </Button>
                 </Card>
               );
             })}
           </div>
-          <p className="mt-3 text-xs text-ink-3">VAT 포함 · 약정 없음 · 무료 체험 기간 없음 · 언제든 해지할 수 있어요. 해지해도 다음 결제일까지 쓸 수 있어요.</p>
+          <p className="mt-3 text-xs text-ink-3">VAT 포함 · 약정 없음 · 연간은 2개월 할인 · 언제든 해지할 수 있어요. 해지해도 다음 결제일까지 쓸 수 있어요.</p>
 
         </>
       )}
 
-      <Sheet
-        open={!!confirm}
-        onClose={() => setConfirm(null)}
-        size="sm"
-        title={confirm ? `${PLANS[confirm].name} 요금제로 바꿀까요?` : ''}
-        footer={
-          <Button block size="lg" loading={busy} onClick={() => change(confirm!)}>
-            {confirm === 'free' ? '바꾸기' : sub.card ? `${sub.card.brand} •••• ${sub.card.last4}로 결제하기` : '결제수단 등록하고 결제하기'}
-          </Button>
-        }
-      >
-        {confirm && confirm !== 'free' && (
-          <div className="text-sm leading-relaxed text-ink-2">
-            <p>
-              {cycle === 'yearly' ? `연 ${won(PLANS[confirm].yearly)}` : `월 ${won(PLANS[confirm].monthly)}`}을 지금 결제하고, {cycle === 'yearly' ? '1년' : '한 달'}마다 같은 날 결제돼요.
-            </p>
-            <p className="mt-2 text-ink-3">토스페이먼츠 브랜드페이로 카드 · 계좌를 한 번 등록하면 다음부터는 자동으로 결제돼요.</p>
-          </div>
-        )}
-        {confirm === 'free' && <p className="text-sm text-ink-2">다음 결제일부터 무료 요금제로 바뀌어요. 인스타 · 스레드 연결과 자동 답글이 꺼져요.</p>}
-      </Sheet>
     </div>
   );
 }

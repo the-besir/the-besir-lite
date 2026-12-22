@@ -1,8 +1,8 @@
 'use client';
 
-import type { Me, Store } from '@lite/shared';
+import { isPaidPlan, type Me, type Store } from '@lite/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { api } from './api';
 import { invalidate, useQuery } from './query';
 
@@ -18,18 +18,24 @@ interface AppCtx {
 
 const Ctx = createContext<AppCtx | null>(null);
 const KEY = 'lite.store';
+/** 결제 전에도 열 수 있는 화면 */
+const UNPAID_OK = ['/settings/plan', '/settings/billing', '/settings/notifications'];
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const me = useQuery('me', () => api.me());
   const stores = useQuery('stores', () => api.stores());
   const [storeId, setId] = useState<string | null>(null);
   const router = useRouter();
+  const path = usePathname();
 
-  // 가입 정보(이름 · 성별 · 연령대 · 연락처)가 빠졌으면 그것부터, 매장이 없으면 네이버 연결부터
+  // 가입 정보(이름 · 성별 · 연령대 · 연락처)가 빠졌으면 그것부터, 결제 전이면 요금제부터, 매장이 없으면 네이버 연결부터.
+  // 결제 전에는 설정 · 요금제 · 결제 화면만 열 수 있다 (무료 요금제 없음, 서버도 402 로 막는다)
   useEffect(() => {
     if (me.data && !me.data.profileComplete) router.replace('/signup');
-    else if (stores.data && stores.data.length === 0) router.replace('/onboarding');
-  }, [me.data, stores.data, router]);
+    else if (me.data && me.data.role !== 'OPERATOR' && !isPaidPlan(me.data.subscription?.plan)) {
+      if (path !== '/settings' && !UNPAID_OK.some((p) => path === p || path.startsWith(p + '/'))) router.replace('/settings/plan');
+    } else if (stores.data && stores.data.length === 0) router.replace('/onboarding');
+  }, [me.data, stores.data, router, path]);
 
   useEffect(() => {
     const list = stores.data;

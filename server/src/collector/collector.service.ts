@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { CHANNELS, type ChannelKey } from '@lite/shared';
 import { Prisma, type Job, type Worker } from '@prisma/client';
 import { AiPlanner } from '../ai/ai-planner.service';
+import { effectivePlan } from '../billing/limits';
 import { decryptField, encryptField, tryDecrypt } from '../common/crypto';
 import { dbDate, kstDate } from '../common/kst';
 import { profileOf } from '../core/connection-ops.service';
@@ -247,7 +248,7 @@ export class CollectorService {
     if (bad.length) {
       const s = await this.prisma.store.findUnique({ where: { id: storeId } });
       const sub = s ? await this.prisma.subscription.findUnique({ where: { userId: s.ownerId } }) : null;
-      if (s && sub && sub.status !== 'free')
+      if (s && effectivePlan(sub).badReviewAlert)
         await this.notes.notify(s.ownerId, 'review.bad', {
           title: `${CHANNELS[ch].short} 별점 ${bad[0].rating}점 리뷰`,
           body: `${s.name}: ${bad[0].body.slice(0, 80)}`,

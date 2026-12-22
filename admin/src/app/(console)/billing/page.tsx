@@ -15,7 +15,7 @@ const PAY: Record<Payment['status'], { label: string; tone: 'ok' | 'bad' | 'neut
 };
 
 // 요금제 색: 같은 보라 계열 밝기 단계 (크기 순서)
-const PLAN_COLOR: Record<PlanKey, string> = { free: '#c9c6f3', basic: '#9d94ef', pro: '#5b4de6', plus: '#3a2db0' };
+const PLAN_COLOR: Record<PlanKey, string> = { free: '#c9c6f3', plus: '#3a2db0' };
 
 export default function BillingPage() {
   const [status, setStatus] = useState<'all' | Payment['status']>('all');
@@ -28,7 +28,7 @@ export default function BillingPage() {
   const thisMonth = all?.filter((p) => p.paidAt.startsWith(month)) ?? [];
   const paid = thisMonth.filter((p) => p.status === 'paid').reduce((s, p) => s + p.amount, 0);
   const failed = all?.filter((p) => p.status === 'failed') ?? [];
-  const byPlan = (['free', 'basic', 'pro', 'plus'] as PlanKey[]).map((k) => ({ key: k, label: PLANS[k].name, value: owners?.filter((o) => o.plan === k).length ?? 0, color: PLAN_COLOR[k] }));
+  const byPlan = (['free', 'plus'] as PlanKey[]).map((k) => ({ key: k, label: PLANS[k].name, value: owners?.filter((o) => o.plan === k).length ?? 0, color: PLAN_COLOR[k] }));
 
   return (
     <>

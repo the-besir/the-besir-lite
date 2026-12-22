@@ -92,7 +92,7 @@ function Login() {
             <br />
             AI 비서와 함께
           </h1>
-          <p className="mt-2 text-[15px] text-ink-3">무료 요금제로 시작해요. 카드 등록 없이 가입할 수 있어요.</p>
+          <p className="mt-2 text-[15px] text-ink-3">가입은 카드 없이, 결제하면 바로 시작해요.</p>
 
           {err && <p className="mt-5 rounded-xl bg-bad-soft px-4 py-3 text-sm text-bad">{ERR[err] ?? '로그인하지 못했어요.'}</p>}
 

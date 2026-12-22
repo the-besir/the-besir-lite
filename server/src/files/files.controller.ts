@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { IsIn, IsInt, IsString, Matches, Max, Min } from 'class-validator';
 import { randomBytes } from 'node:crypto';
-import { CurrentUser } from '../auth/auth.decorators';
+import { CurrentUser, Paid } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { MediaCompressor } from './media-compress';
@@ -38,6 +38,8 @@ const newKey = (userId: string, mime: string) =>
   `media/${userId}/${Date.now()}-${randomBytes(6).toString('hex')}.${kindOf(mime) === 'video' ? 'mp4' : EXT[mime]}`;
 
 /** 게시물 사진 · 영상 올리기 */
+/** 결제한 사장님만 (auth.decorators.ts) */
+@Paid()
 @Controller('files')
 export class FilesController {
   constructor(

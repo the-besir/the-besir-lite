@@ -79,7 +79,7 @@ export class PostsService {
   async captions(u: AuthUser, storeId: string, d: { memo: string; media: string[]; channels: PostChannel[] }) {
     const store = await this.access.store(u, storeId);
     const plan = await this.account.plan(store.ownerId);
-    if (!plan.sns) throw new ForbiddenException('AI 게시글은 베이직 요금제부터 쓸 수 있어요.');
+    if (!plan.sns) throw new ForbiddenException('AI 게시글은 요금제를 결제하면 쓸 수 있어요.');
     const left = aiPostsLeft(plan, (await this.account.usage(store.ownerId)).aiPosts);
     if (left === 0) throw new ForbiddenException(`이번 달 AI 게시글 ${plan.aiPosts}개를 다 썼어요.`);
     const j = await this.ai.enqueue('ai.post-write', { storeId, memo: d.memo, media: d.media, channels: d.channels }, { storeId, userId: u.id });
@@ -113,7 +113,7 @@ export class PostsService {
   ) {
     const store = await this.access.store(u, storeId);
     const plan = await this.account.plan(store.ownerId);
-    if (!plan.sns) throw new ForbiddenException('인스타 · 스레드는 베이직 요금제부터 쓸 수 있어요.');
+    if (!plan.sns) throw new ForbiddenException('인스타 · 스레드는 요금제를 결제하면 쓸 수 있어요.');
     const channels = [...new Set(d.channels)].filter((c) => CHS.includes(c));
     if (!channels.length) throw new BadRequestException('올릴 곳을 골라 주세요.');
     const at = d.scheduledAt ? new Date(d.scheduledAt) : null;

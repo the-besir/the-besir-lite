@@ -3,7 +3,7 @@
 /**
  * 앱 틀. 넓은 화면(lg ≥ 1024px): 왼쪽 사이드바 + 위 막대. 휴대폰 · 앱: 위 머리(매장 바꾸기 · 알림) + 아래 탭 5개 (분석은 사이드바 · 홈에서).
  */
-import { PLANS, type Store } from '@lite/shared';
+import { isPaidPlan, PLANS, type Store } from '@lite/shared';
 import { Avatar, Badge, Button, Sheet, cn } from '@lite/ui';
 import { BarChart3, Bell, Check, ChevronDown, ChevronRight, Home, LogOut, MessageCircle, MessageSquareText, Plus, Settings, Sparkles, Store as StoreIcon, SquarePen } from 'lucide-react';
 import Link from 'next/link';
@@ -32,8 +32,10 @@ function useActive() {
 
 /** 답 안 한 리뷰 · 댓글 수 (메뉴 배지) */
 function useTodo() {
-  const { storeId } = useApp();
-  const q = useQuery(storeId ? `inbox:${storeId}:counts` : null, () => api.inbox(storeId!, { status: 'todo' }).then((r) => r.counts), { refreshMs: 30_000 });
+  const { storeId, me } = useApp();
+  // 결제 전에는 리뷰함이 막혀 있어(402) 묻지 않는다
+  const paid = isPaidPlan(me?.subscription?.plan) || me?.role === 'OPERATOR';
+  const q = useQuery(storeId && paid ? `inbox:${storeId}:counts` : null, () => api.inbox(storeId!, { status: 'todo' }).then((r) => r.counts), { refreshMs: 30_000 });
   return q.data?.byKind ?? { review: 0, comment: 0 };
 }
 
@@ -132,7 +134,7 @@ export function PlanCard({ className }: { className?: string }) {
       </div>
       <p className="mt-1 text-xs text-ink-3">{plan.tagline}</p>
       <p className="mt-2 flex items-center gap-0.5 text-[12px] font-bold text-brand-ink">
-        {sub.plan === 'free' ? '요금제 보고 올리기' : '요금제 보기'} <ChevronRight className="size-3.5" />
+        {sub.plan === 'free' ? '결제하고 시작하기' : '요금제 보기'} <ChevronRight className="size-3.5" />
       </p>
     </Link>
   );

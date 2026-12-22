@@ -16,7 +16,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { CurrentUser, OperatorOnly } from '../auth/auth.decorators';
+import { CurrentUser, OperatorOnly, Paid } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { TemplatesService } from './templates.service';
 
@@ -66,6 +66,8 @@ class PostTemplatePatchDto {
 }
 
 /** 사장님: 켜진 템플릿 고르기 */
+/** 결제한 사장님만 (auth.decorators.ts) */
+@Paid()
 @Controller()
 export class TemplatesController {
   constructor(private readonly svc: TemplatesService) {}

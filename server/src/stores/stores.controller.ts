@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common
 import { Type } from 'class-transformer';
 import { IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { INDUSTRY_LABEL } from '@lite/shared';
-import { CurrentUser } from '../auth/auth.decorators';
+import { CurrentUser, Member, Paid } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { HomeService } from './home.service';
 import { NaverPlacesService } from './naver-places';
@@ -51,6 +51,8 @@ class UpdateStoreDto {
   @IsOptional() @IsObject() @ValidateNested() @Type(() => ToneDto) tone?: ToneDto;
 }
 
+/** 결제한 사장님만 (auth.decorators.ts) */
+@Paid()
 @Controller()
 export class StoresController {
   constructor(
@@ -65,6 +67,8 @@ export class StoresController {
     return this.naver.connect(u, d.username, d.password, d.newStore);
   }
 
+  /** 매장 목록은 결제 전에도 (앱이 처음 화면을 고를 때 쓴다) */
+  @Member()
   @Get('stores')
   list(@CurrentUser() u: AuthUser) {
     return this.svc.list(u);

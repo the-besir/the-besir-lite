@@ -10,7 +10,7 @@ import { appleProfile, kakaoProfile, kakaoUnlink, naverProfile, type SocialProfi
 import type { JwtPayload } from './auth.types';
 import { googleProfile, operatorAllowed, type GoogleProfile } from './google-login';
 
-const ID_FIELD = { kakao: 'kakaoId', naver: 'naverId', apple: 'appleId' } as const;
+type Provider = 'kakao' | 'naver' | 'apple' | 'google';
 
 @Injectable()
 export class AuthService {
@@ -27,17 +27,17 @@ export class AuthService {
     return this.jwt.sign(p);
   }
 
-  /** 새 사장님: 무료 요금제로 시작 */
+  /** 새 사장님: 결제 전(plan free)으로 시작. 결제해야 기능이 열린다 */
   private async createOwner(
-    d: { name: string; email: string | null; role?: Role } & Partial<
-      Pick<User, 'avatarUrl' | 'phone' | 'gender' | 'ageRange' | 'kakaoId' | 'naverId' | 'appleId' | 'googleId'>
-    >,
+    d: { name: string; email: string | null; role?: Role } & Partial<Pick<User, 'avatarUrl' | 'phone' | 'phoneVerified' | 'gender' | 'ageRange'>>,
+    login?: { provider: Provider; providerId: string; email?: string | null; phone?: string | null },
   ) {
     return this.prisma.user.create({
       data: {
         ...d,
         role: d.role ?? 'OWNER',
-        // 무료 체험 없음: 모두 무료 요금제로 시작하고, 유료는 결제한 날부터
+        ...(login ? { accounts: { create: { ...login, lastLoginAt: new Date() } } } : {}),
+        // 무료 요금제 · 체험 없음: 결제 전 상태로 시작하고, 결제한 날부터 쓴다
         subscription: { create: { plan: 'free', status: 'free' } },
       },
     });
@@ -57,38 +57,55 @@ export class AuthService {
     else if (provider === 'apple')
       p = await appleProfile({ code, idToken: apple?.idToken, user: apple?.user, redirectUri });
     else throw new BadRequestException('지원하지 않는 로그인이에요.');
-    const field = ID_FIELD[p.provider];
-    let u = await this.prisma.user.findFirst({ where: { [field]: p.id } });
+    return this.loginWith(p);
+  }
+
+  /**
+   * 확인된 소셜 프로필 → 사장님 (시험에서도 쓴다).
+   * 1) 이 로그인 수단이 묶인 사람 2) 확인된 연락처가 같은 사람에 새 로그인 수단을 붙임 3) 새 사장님
+   */
+  async loginWith(p: SocialProfile) {
+    const provider = p.provider;
+    const login = { provider: p.provider, providerId: p.id, email: p.email, phone: p.phone };
+    // 1) 이 로그인 수단으로 들어온 적이 있으면 그 사람
+    const acc = await this.prisma.account.findUnique({ where: { provider_providerId: { provider: p.provider, providerId: p.id } }, include: { user: true } });
+    let u: User | null = acc?.user ?? null;
     if (u?.deletedAt) throw new ForbiddenException('탈퇴한 계정이에요. 고객센터로 문의해 주세요.');
     let isNew = false;
+    let linked = false;
+    // 2) 처음 쓰는 로그인 수단: 카카오 · 네이버가 확인해 준 연락처가 같은 사장님이 있으면 그 사람에 붙인다.
+    //    직접 입력한 번호(phoneVerified=false)와는 합치지 않는다 (남의 번호를 적어 두고 계정을 가로채는 것을 막는다)
+    if (!u && p.phone) {
+      u = await this.prisma.user.findFirst({
+        where: { role: 'OWNER', deletedAt: null, phone: p.phone, phoneVerified: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      if (u) linked = true;
+    }
     if (u) {
+      if (acc) await this.prisma.account.update({ where: { id: acc.id }, data: { lastLoginAt: new Date(), email: p.email ?? acc.email, phone: p.phone ?? acc.phone } });
+      else await this.prisma.account.create({ data: { ...login, userId: u.id, lastLoginAt: new Date() } });
       // 비어 있는 가입 정보만 채운다 (사장님이 고친 값은 덮지 않는다)
       const fill: Prisma.UserUpdateInput = {};
-      if (!u.phone && p.phone) fill.phone = p.phone;
+      if (!u.phone && p.phone) Object.assign(fill, { phone: p.phone, phoneVerified: true });
+      // 직접 적은 번호가 카카오 · 네이버가 확인한 번호와 같으면 확인된 것으로
+      else if (u.phone && p.phone && u.phone === p.phone && !u.phoneVerified) fill.phoneVerified = true;
       if (!u.gender && p.gender) fill.gender = p.gender;
       if (!u.ageRange && p.ageRange) fill.ageRange = p.ageRange;
       if (!u.email && p.email) fill.email = p.email;
+      if ((!u.name?.trim() || u.name === '사장님') && p.name) fill.name = p.name;
       if (Object.keys(fill).length) u = await this.prisma.user.update({ where: { id: u.id }, data: fill });
+      if (linked) await this.audit.log({ actorId: u.id, action: 'user.link', target: 'User', targetId: u.id, diff: { provider, by: 'phone' } });
     } else {
-      u = await this.createOwner({
-        name: p.name ?? '사장님',
-        email: p.email,
-        avatarUrl: p.avatarUrl,
-        phone: p.phone,
-        gender: p.gender,
-        ageRange: p.ageRange,
-        [field]: p.id,
-      });
+      // 3) 새 사장님
+      u = await this.createOwner(
+        { name: p.name ?? '사장님', email: p.email, avatarUrl: p.avatarUrl, phone: p.phone, phoneVerified: !!p.phone, gender: p.gender, ageRange: p.ageRange },
+        login,
+      );
       isNew = true;
-      await this.audit.log({
-        actorId: u.id,
-        action: 'user.signup',
-        target: 'User',
-        targetId: u.id,
-        diff: { provider },
-      });
+      await this.audit.log({ actorId: u.id, action: 'user.signup', target: 'User', targetId: u.id, diff: { provider } });
     }
-    return { token: this.token(u), me: await this.account.me(u.id), isNew };
+    return { token: this.token(u), me: await this.account.me(u.id), isNew, linked };
   }
 
   /**
@@ -106,15 +123,22 @@ export class AuthService {
   /** 확인된 구글 프로필 → 운영자 (시험에서도 쓴다) */
   async operatorFromGoogle(g: GoogleProfile) {
     const deny = () => new ForbiddenException('운영자로 등록되지 않은 계정이에요. 관리자에게 등록을 요청해 주세요.');
-    let u = await this.prisma.user.findFirst({ where: { googleId: g.id } });
+    const acc = await this.prisma.account.findUnique({ where: { provider_providerId: { provider: 'google', providerId: g.id } }, include: { user: true } });
+    let u: User | null = acc?.user ?? null;
     if (u && (u.deletedAt || u.role !== 'OPERATOR')) throw deny();
+    if (acc) await this.prisma.account.update({ where: { id: acc.id }, data: { lastLoginAt: new Date() } });
     if (!u) {
       const byEmail = await this.prisma.user.findFirst({
-        where: { role: 'OPERATOR', deletedAt: null, googleId: null, email: { equals: g.email, mode: 'insensitive' } },
+        where: { role: 'OPERATOR', deletedAt: null, accounts: { none: { provider: 'google' } }, email: { equals: g.email, mode: 'insensitive' } },
       });
-      if (byEmail) u = await this.prisma.user.update({ where: { id: byEmail.id }, data: { googleId: g.id, avatarUrl: byEmail.avatarUrl ?? g.avatarUrl } });
-      else if (operatorAllowed(g)) {
-        u = await this.createOwner({ role: 'OPERATOR', name: g.name ?? g.email.split('@')[0], email: g.email, avatarUrl: g.avatarUrl, googleId: g.id });
+      if (byEmail) {
+        await this.prisma.account.create({ data: { userId: byEmail.id, provider: 'google', providerId: g.id, email: g.email, lastLoginAt: new Date() } });
+        u = byEmail.avatarUrl ? byEmail : await this.prisma.user.update({ where: { id: byEmail.id }, data: { avatarUrl: g.avatarUrl } });
+      } else if (operatorAllowed(g)) {
+        u = await this.createOwner(
+          { role: 'OPERATOR', name: g.name ?? g.email.split('@')[0], email: g.email, avatarUrl: g.avatarUrl },
+          { provider: 'google', providerId: g.id, email: g.email },
+        );
         await this.audit.log({ actorId: u.id, action: 'operator.signup', target: 'User', targetId: u.id, diff: { email: g.email } });
       } else throw deny();
     }
@@ -141,8 +165,10 @@ export class AuthService {
       data: { plan: 'free', status: 'canceled', canceledAt: new Date(), nextChargeAt: null },
     });
     // 카카오 앱 연결 끊기 (개인정보를 지우기 전에 카카오 회원번호를 읽어 둔다)
-    const before = await this.prisma.user.findUnique({ where: { id: userId }, select: { kakaoId: true } });
-    const kakao = before?.kakaoId ? await kakaoUnlink(before.kakaoId) : null;
+    const kakaoIds = (await this.prisma.account.findMany({ where: { userId, provider: 'kakao' }, select: { providerId: true } })).map((a) => a.providerId);
+    const kakao = kakaoIds.length ? await Promise.all(kakaoIds.map((id) => kakaoUnlink(id))) : null;
+    // 같은 카카오 · 네이버로 다시 가입하면 새 사장님이 되도록 로그인 수단을 지운다
+    await this.prisma.account.deleteMany({ where: { userId } });
     await this.prisma.billingMethod.deleteMany({ where: { userId } });
     await this.prisma.pushToken.deleteMany({ where: { userId } });
     await this.prisma.user.update({
@@ -152,13 +178,10 @@ export class AuthService {
         name: '탈퇴한 사용자',
         email: null,
         phone: null,
+        phoneVerified: false,
         gender: null,
         ageRange: null,
         avatarUrl: null,
-        kakaoId: null,
-        naverId: null,
-        appleId: null,
-        googleId: null,
       },
     });
     await this.audit.log({ actorId: userId, action: 'user.delete', target: 'User', targetId: userId, ...(kakao ? { diff: { kakaoUnlink: kakao } } : {}) });

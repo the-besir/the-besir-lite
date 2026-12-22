@@ -19,7 +19,7 @@ export interface SubLike {
   trialEndsAt: Date | null;
 }
 
-/** 지금 실제로 쓰는 요금제. 체험이 끝났거나 해지 · 무료면 free */
+/** 지금 실제로 쓰는 요금제. 결제 전 · 체험이 끝났거나 해지가 끝났으면 free(모든 기능 막힘) */
 export function effectivePlan(s: SubLike | null | undefined, now = new Date()): PlanMeta {
   if (!s) return PLANS.free;
   if (s.status === 'free' || s.status === 'canceled') return PLANS.free;
@@ -36,7 +36,7 @@ export function canAddStore(plan: PlanMeta, current: number): { ok: boolean; ext
   return {
     ok: false,
     extra: false,
-    reason: `${plan.name} 요금제는 매장 ${plan.stores}개까지예요. 요금제를 올려 주세요.`,
+    reason: plan.key === 'free' ? '요금제를 결제하면 매장을 연결할 수 있어요.' : `${plan.name} 요금제는 매장 ${plan.stores}개까지예요.`,
   };
 }
 
@@ -56,6 +56,7 @@ export function takeWithin(left: number | null, want: number): number {
 
 /** 이 요금제로 그 채널을 연결할 수 있는지 */
 export function allowsChannel(plan: PlanMeta, ch: ChannelKey, salesAddon = false): boolean {
+  if (plan.key === 'free') return false;
   if (ch === 'naver') return true;
   if (ch === 'ig' || ch === 'th') return plan.sns;
   if (ch === 'pos') return plan.sales === 'included' || (plan.sales === 'addon' && salesAddon);
@@ -63,9 +64,8 @@ export function allowsChannel(plan: PlanMeta, ch: ChannelKey, salesAddon = false
 }
 
 export function channelBlockedReason(plan: PlanMeta, ch: ChannelKey): string {
-  if (ch === 'ig' || ch === 'th') return `인스타 · 스레드는 베이직 요금제부터 쓸 수 있어요.`;
-  if (ch === 'pos') return `매출 연동은 프로 플러스 요금제에서 쓸 수 있어요.`;
-  return `${CHANNELS[ch].label} 연결은 프로 요금제부터 쓸 수 있어요. (지금 ${plan.name})`;
+  if (plan.key === 'free') return `요금제를 결제하면 ${CHANNELS[ch].label}을(를) 연결할 수 있어요.`;
+  return `${CHANNELS[ch].label} 연결은 지금 요금제(${plan.name})로는 쓸 수 없어요.`;
 }
 
 export const allowsAutoReply = (plan: PlanMeta) => plan.autoReply;
@@ -83,7 +83,7 @@ export function monthlyValue(plan: PlanMeta, cycle: string): number {
   return cycle === 'yearly' ? Math.round(plan.yearly / 12) : plan.monthly;
 }
 
-export const PLAN_RANK: Record<PlanKey, number> = { free: 0, basic: 1, pro: 2, plus: 3 };
+export const PLAN_RANK: Record<PlanKey, number> = { free: 0, plus: 1 };
 
 /** 남은 기간 일할: 올리기는 (새 금액 - 지금 금액) × 남은 비율 */
 export function prorate(
@@ -99,7 +99,7 @@ export function prorate(
   return Math.round(((to - from) * left) / 10) * 10;
 }
 
-/** 정기결제 실패 뒤 다시 시도할 때: 결제일에서 1 · 3 · 5일 뒤. 그 뒤로는 null(무료로 내림) */
+/** 정기결제 실패 뒤 다시 시도할 때: 결제일에서 1 · 3 · 5일 뒤. 그 뒤로는 null(결제 전 상태로 내림) */
 export const RETRY_DAYS = [1, 3, 5];
 export function nextRetryAt(dueAt: Date, failures: number): Date | null {
   const d = RETRY_DAYS[failures - 1];

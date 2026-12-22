@@ -1,7 +1,8 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, HttpException, HttpStatus, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
+import { effectivePlan } from '../billing/limits';
 import { PrismaService } from '../prisma/prisma.service';
 import { RULE_KEY, type Rule } from './auth.decorators';
 import type { AuthUser, JwtPayload } from './auth.types';
@@ -37,6 +38,11 @@ export class AuthGuard implements CanActivate {
     if (!u.lastActiveAt || Date.now() - u.lastActiveAt.getTime() > 600_000)
       void this.prisma.user.update({ where: { id: u.id }, data: { lastActiveAt: new Date() } }).catch(() => undefined);
     if (rule?.type === 'operator' && u.role !== 'OPERATOR') throw new ForbiddenException('운영자만 쓸 수 있어요.');
+    if (rule?.type === 'paid' && u.role !== 'OPERATOR') {
+      const s = await this.prisma.subscription.findUnique({ where: { userId: u.id } });
+      if (effectivePlan(s).key === 'free')
+        throw new HttpException({ statusCode: 402, code: 'payment_required', message: '요금제를 결제하면 쓸 수 있어요.' }, HttpStatus.PAYMENT_REQUIRED);
+    }
     return true;
   }
 }

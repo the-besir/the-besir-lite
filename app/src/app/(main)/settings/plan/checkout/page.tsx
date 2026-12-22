@@ -35,7 +35,7 @@ function Checkout() {
   const subQ = useQuery('subscription', () => api.subscription());
   const sub = subQ.data ?? me?.subscription;
   const q = sp.get('plan') as PlanKey | null;
-  const plan: PlanKey = q && PLAN_KEYS.includes(q) && q !== 'free' ? q : 'basic';
+  const plan: PlanKey = q && PLAN_KEYS.includes(q) ? q : PLAN_KEYS[0];
   const [cycle, setCycle] = useState<'monthly' | 'yearly'>(sp.get('cycle') === 'yearly' ? 'yearly' : 'monthly');
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);

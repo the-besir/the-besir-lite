@@ -25,7 +25,7 @@ export default function BillingPage() {
   const pays = useQuery('payments', () => api.payments());
   // 앱 심사(App Store 3.1.1 · Play 결제 정책): 앱 안에서는 결제수단 등록 · 바깥 결제 안내를 하지 않는다
   const inApp = bridge?.isApp;
-  const ready = brandpayEnabled();
+  const ready = useQuery('brandpay-key', () => brandpayEnabled()).data ?? false;
 
   async function run(kind: 'add' | 'manage') {
     if (!me) return;

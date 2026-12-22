@@ -50,7 +50,7 @@ function Checkout() {
     setBusy(true);
     try {
       if (!sub?.card) {
-        if (!brandpayEnabled() || !me) throw new Error('결제 준비 중이에요. 잠시 후 다시 시도해 주세요');
+        if (!(await brandpayEnabled()) || !me) throw new Error('결제 준비 중이에요. 잠시 후 다시 시도해 주세요');
         await addPaymentMethod(me.id);
         const fresh = await api.syncBrandpay();
         if (!fresh.card) throw new Error('결제수단 등록이 끝나지 않았어요. 다시 시도해 주세요');

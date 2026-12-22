@@ -3,6 +3,7 @@ import { IsIn, IsString, MaxLength } from 'class-validator';
 import { PLAN_KEYS } from '@lite/shared';
 import { CurrentUser, Public } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
+import { env } from '../common/env';
 import { AccountService } from '../core/account.service';
 import { BillingService } from './billing.service';
 
@@ -21,6 +22,13 @@ export class BillingController {
     private readonly svc: BillingService,
     private readonly account: AccountService,
   ) {}
+
+  /** 브랜드페이 클라이언트 키 (공개 키, test_ck_ / live_ck_). 앱은 Vercel 의 TOSS_CLIENT_KEY 가 없으면 여기서 받는다 */
+  @Get('billing/brandpay/key')
+  @Public()
+  key() {
+    return { clientKey: env('TOSS_CLIENT_KEY') ?? env('NEXT_PUBLIC_TOSS_CLIENT_KEY') };
+  }
 
   @Get('subscription')
   get(@CurrentUser() u: AuthUser) {

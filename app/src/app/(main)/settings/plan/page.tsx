@@ -1,11 +1,10 @@
 'use client';
 
 import { PLAN_KEYS, type PlanKey, planOf, PLANS, won } from '@lite/shared';
-import { Badge, Button, Card, Meter, Segmented, cn } from '@lite/ui';
+import { Badge, Button, Card, Meter, cn } from '@lite/ui';
 import { Check, ChevronRight, CreditCard, Minus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
 import { PlanArt } from '@/components/plan-art';
 import { PageHeader } from '@/components/shell';
 import { api } from '@/lib/api';
@@ -24,11 +23,12 @@ const FEATURES: { label: string; get: (k: PlanKey) => string | boolean }[] = [
   { label: '매출 연동', get: (k) => (PLANS[k].sales === 'included' ? true : PLANS[k].sales === 'addon' ? '+5,000원' : false) },
 ];
 
+const CYCLES = ['monthly', 'yearly'] as const;
+
 export default function PlanPage() {
   const { me, refresh } = useApp();
   const bridge = useBridge();
   const router = useRouter();
-  const [cycle, setCycle] = useState<'monthly' | 'yearly'>('monthly');
   const subQ = useQuery('subscription', () => api.subscription());
   const sub = subQ.data ?? me?.subscription;
 
@@ -79,26 +79,44 @@ export default function PlanPage() {
         </Card>
       ) : (
         <>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-[17px] font-bold">{sub.plan === 'free' ? '결제하고 시작하기' : '요금제'}</h2>
-            <Segmented size="sm" value={cycle} onChange={setCycle} options={[{ value: 'monthly', label: '월간' }, { value: 'yearly', label: '연간 2개월 무료' }]} />
-          </div>
-          <div className="scrollbar-none -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-[minmax(0,420px)] lg:overflow-visible lg:px-0">
-            {PLAN_KEYS.map((k) => {
-              const p = PLANS[k];
-              const isCur = k === sub.plan;
-              const price = cycle === 'yearly' ? Math.round(p.yearly / 12) : p.monthly;
-              return (
-                <Card key={k} className={cn('relative flex w-full shrink-0 flex-col p-5 sm:max-w-[420px] lg:w-auto', p.highlight && 'ring-2 ring-brand')}>
-                                    <PlanArt plan={k} className="mb-4 h-24 w-full" />
-                  <p className="text-[15px] font-bold">{p.name}</p>
-                  <p className="mt-0.5 text-xs text-ink-3">{p.tagline}</p>
-                  <p className="mt-4">
-                    <span className="text-[28px] font-extrabold tracking-tight">{price === 0 ? '0' : price.toLocaleString('ko-KR')}</span>
-                    <span className="text-sm font-semibold text-ink-3">원 / 월</span>
-                  </p>
-                  <p className="h-4 text-xs text-ink-3">{cycle === 'yearly' ? `연 ${won(p.yearly)} 한 번 결제 · ${won(p.monthly * 12 - p.yearly)} 할인` : ''}</p>
-                  <ul className="mt-4 flex flex-1 flex-col gap-2">
+          <h2 className="mb-4 text-[17px] font-bold">{sub.plan === 'free' ? '결제하고 시작하기' : '요금제'}</h2>
+          {PLAN_KEYS.map((k) => {
+            const p = PLANS[k];
+            return (
+              <div key={k}>
+                {/* 월간 · 연간을 좌우로 나란히 */}
+                <div className="grid grid-cols-2 gap-3">
+                  {CYCLES.map((c) => {
+                    const yearly = c === 'yearly';
+                    const isCur = k === sub.plan && c === sub.cycle;
+                    return (
+                      <Card key={c} className={cn('relative flex flex-col p-4 lg:p-5', yearly && 'ring-2 ring-brand')}>
+                        {yearly && <span className="absolute -top-3 left-4 rounded-full bg-brand px-2.5 py-1 text-xs font-bold text-white">2개월 할인</span>}
+                        <p className="text-[13px] font-semibold text-ink-3">{yearly ? '연간' : '월간'}</p>
+                        <p className="mt-1 text-[15px] font-bold">{p.name}</p>
+                        <p className="mt-3">
+                          <span className="text-[24px] font-extrabold tracking-tight lg:text-[28px]">{(yearly ? p.yearly : p.monthly).toLocaleString('ko-KR')}</span>
+                          <span className="text-sm font-semibold text-ink-3">원 / {yearly ? '년' : '월'}</span>
+                        </p>
+                        <p className="mt-0.5 min-h-8 text-xs text-ink-3">
+                          {yearly ? `월 ${won(Math.round(p.yearly / 12))} 꼴 · ${won(p.monthly * 12 - p.yearly)} 할인` : '매달 같은 날 결제'}
+                        </p>
+                        <Button className="mt-4" block variant={isCur ? 'secondary' : yearly ? 'primary' : 'outline'} disabled={isCur} onClick={() => router.push(`/settings/plan/checkout?plan=${k}&cycle=${c}`)}>
+                          {isCur ? '지금 요금제' : sub.plan === 'free' ? '결제하기' : '이걸로 바꾸기'}
+                        </Button>
+                      </Card>
+                    );
+                  })}
+                </div>
+                <Card className="mt-3 p-5">
+                  <div className="flex items-center gap-3">
+                    <PlanArt plan={k} className="size-12 shrink-0" />
+                    <div>
+                      <p className="text-[15px] font-bold">{p.name}에 들어 있는 것</p>
+                      <p className="text-xs text-ink-3">{p.tagline}</p>
+                    </div>
+                  </div>
+                  <ul className="mt-4 grid gap-2 sm:grid-cols-2">
                     {FEATURES.map((f) => {
                       const v = f.get(k);
                       return (
@@ -110,14 +128,11 @@ export default function PlanPage() {
                       );
                     })}
                   </ul>
-                  <Button className="mt-5" block variant={isCur ? 'secondary' : p.highlight ? 'primary' : 'outline'} disabled={isCur} onClick={() => router.push(`/settings/plan/checkout?plan=${k}&cycle=${cycle}`)}>
-                    {isCur ? '지금 요금제' : '결제하고 시작하기'}
-                  </Button>
                 </Card>
-              );
-            })}
-          </div>
-          <p className="mt-3 text-xs text-ink-3">VAT 포함 · 약정 없음 · 연간은 2개월 할인 · 언제든 해지할 수 있어요. 해지해도 다음 결제일까지 쓸 수 있어요.</p>
+              </div>
+            );
+          })}
+          <p className="mt-3 text-xs text-ink-3">VAT 포함 · 약정 없음 · 언제든 해지할 수 있어요. 해지해도 다음 결제일까지 쓸 수 있어요.</p>
 
         </>
       )}

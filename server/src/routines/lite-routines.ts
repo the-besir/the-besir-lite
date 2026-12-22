@@ -1,4 +1,5 @@
-import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import type { Connection } from '@prisma/client';
 import { channelsUpTo, type ChannelKey } from '@lite/shared';
 import { lastWeek } from '../ai/ai-handlers';
 import { AiQueue } from '../ai/ai-queue.service';
@@ -18,6 +19,11 @@ import { toneOf } from '../views/views';
 import { RoutinesService } from './routines.service';
 
 const DAY = 86_400_000;
+/** 수집 간격 (요금제와 상관없이 모두 같다). 인스타 · 스레드는 Meta API 라 자주, 맥미니 브라우저 채널은 1시간 */
+export const SNS_COLLECT_MIN = 15;
+export const MAC_COLLECT_MIN = 60;
+/** '지금 가져오기' 버튼: 매장 · 종류마다 이 간격 안에는 한 번만 */
+const COLLECT_NOW_COOLDOWN_MS = 60_000;
 
 /** 라이트 루틴: 언제 무엇을 (docs/PLAN.md 6.1 "서버는 무엇을 언제만 정한다") */
 @Injectable()
@@ -50,7 +56,7 @@ export class LiteRoutines implements OnModuleInit {
     this.r.define({ key: 'meta.refresh', schedule: '0 3 * * 0', run: () => this.sns.refreshTokens() });
   }
 
-  /** 연결마다 다음 수집 시각이 되면: 맥 채널은 *.reviews 작업, ig · th 는 서버가 바로 (요금제 collectEveryMin) */
+  /** 연결마다 다음 수집 시각이 되면: 맥 채널은 *.reviews 작업, ig · th 는 서버가 바로 (간격은 SNS_COLLECT_MIN · MAC_COLLECT_MIN) */
   async collect(now = new Date()) {
     const phase = channelsUpTo(litePhase()).map((c) => c.key as string);
     const L = await this.prisma.connection.findMany({
@@ -71,29 +77,65 @@ export class LiteRoutines implements OnModuleInit {
     for (const c of L) {
       const plan = effectivePlan(subs.get(c.store.ownerId));
       const ch = c.channel as ChannelKey;
-      await this.prisma.connection.update({
-        where: { id: c.id },
-        data: { nextCollectAt: new Date(now.getTime() + plan.collectEveryMin * 60_000) },
-      });
-      if (!allowsChannel(plan, ch)) continue;
-      if (ch === 'ig' || ch === 'th') {
-        if (api < 50) {
-          api++;
-          await this.sns.sync(c);
-        }
+      if (!allowsChannel(plan, ch)) {
+        await this.prisma.connection.update({ where: { id: c.id }, data: { nextCollectAt: new Date(now.getTime() + MAC_COLLECT_MIN * 60_000) } });
         continue;
       }
-      const kind = kindFor(ch, 'reviews');
-      if (!kind) continue;
-      await this.jobs.enqueue(kind, { since: c.lastSyncAt?.toISOString() ?? null }, {
-        connectionId: c.id,
-        storeId: c.storeId,
-        priority: 3,
-        dedupeKey: `reviews:${c.id}`,
-      });
-      mac++;
+      if ((ch === 'ig' || ch === 'th') && api >= 50) continue; // 다음 차례에
+      const r = await this.collectOne(c, now);
+      if (r.sns) api++;
+      else if (r.queued) mac++;
     }
     return { mac, api };
+  }
+
+  /** 연결 하나 수집: ig · th 는 바로, 맥 채널은 *.reviews 작업 (같은 연결의 작업이 이미 있으면 하나로) */
+  private async collectOne(c: Connection, now = new Date()) {
+    const ch = c.channel as ChannelKey;
+    const sns = ch === 'ig' || ch === 'th';
+    await this.prisma.connection.update({
+      where: { id: c.id },
+      data: { nextCollectAt: new Date(now.getTime() + (sns ? SNS_COLLECT_MIN : MAC_COLLECT_MIN) * 60_000) },
+    });
+    if (sns) {
+      const r = await this.sns.sync(c);
+      return { sns: true, comments: r.comments, error: r.error, queued: false };
+    }
+    const kind = kindFor(ch, 'reviews');
+    if (!kind) return { sns: false, comments: 0, error: null, queued: false };
+    await this.jobs.enqueue(kind, { since: c.lastSyncAt?.toISOString() ?? null }, {
+      connectionId: c.id,
+      storeId: c.storeId,
+      priority: 2,
+      dedupeKey: `reviews:${c.id}`,
+    });
+    return { sns: false, comments: 0, error: null, queued: true };
+  }
+
+  /** '지금 가져오기' (리뷰함 · 댓글함 버튼). 댓글은 바로 가져오고, 리뷰는 맥미니에 맡긴다 */
+  private readonly lastNow = new Map<string, number>();
+  async collectNow(storeId: string, kind: 'review' | 'comment') {
+    const k = `${storeId}:${kind}`;
+    const last = this.lastNow.get(k) ?? 0;
+    if (Date.now() - last < COLLECT_NOW_COOLDOWN_MS) {
+      const sec = Math.ceil((COLLECT_NOW_COOLDOWN_MS - (Date.now() - last)) / 1000);
+      throw new BadRequestException(`방금 가져왔어요. ${sec}초 뒤에 다시 눌러 주세요.`);
+    }
+    this.lastNow.set(k, Date.now());
+    const phase = channelsUpTo(litePhase()).map((c) => c.key as string);
+    const L = await this.prisma.connection.findMany({
+      where: { storeId, status: 'connected', channel: { in: phase.filter((c) => (kind === 'comment') === (c === 'ig' || c === 'th')) } },
+    });
+    let comments = 0;
+    let queued = 0;
+    const errors: string[] = [];
+    for (const c of L) {
+      const r = await this.collectOne(c);
+      comments += r.comments;
+      if (r.queued) queued++;
+      if (r.error) errors.push(`${c.channel === 'th' ? '스레드' : c.channel === 'ig' ? '인스타' : c.channel}: ${r.error}`);
+    }
+    return { connections: L.length, comments, queued, errors };
   }
 
   /** 매일: 플레이스 공개 지표, 네이버를 아직 연결 안 한 매장은 공개 리뷰 */

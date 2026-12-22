@@ -66,8 +66,9 @@ export class SnsService {
   /** 새 댓글 수집 + 팔로워 (연결 하나) */
   async sync(c: Connection) {
     const o = this.oauthOf(c);
-    if (!o) return { comments: 0 };
+    if (!o) return { comments: 0, error: '계정 연결이 끊겼어요. 다시 연결해 주세요.' };
     const ch = c.channel as 'ig' | 'th';
+    let error: string | null = null;
     const me = o.username.toLowerCase();
     let fresh = 0;
     try {
@@ -105,9 +106,10 @@ export class SnsService {
         data: { error: msg, ...(expired ? { status: 'needs_login' } : {}) },
       });
       this.logger.warn(`${ch} 수집 실패 ${c.id}: ${msg}`);
+      error = msg;
     }
     if (fresh) await this.planner.afterCollect(c.storeId);
-    return { comments: fresh };
+    return { comments: fresh, error };
   }
 
   private async save(

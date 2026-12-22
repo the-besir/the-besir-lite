@@ -64,6 +64,7 @@ export interface Api {
   reply(itemId: string, body: string): Promise<InboxItem>;
   redraft(itemId: string, hint?: string): Promise<AiJobState>;
   bulkReply(storeId: string, ids: string[]): Promise<{ queued: number }>;
+  collectNow(storeId: string, kind: 'review' | 'comment'): Promise<{ connections: number; comments: number; queued: number; errors: string[] }>;
   /** 저장소에 바로 올리기 (S3 presigned). 안 되면 서버로 (100MB 까지) */
   upload(file: Blob, name?: string): Promise<{ url: string; kind: 'image' | 'video' }>;
   captions(storeId: string, v: { memo: string; media: string[]; channels: PostChannel[] }): Promise<AiJobState<CaptionDraft[]>>;
@@ -133,6 +134,7 @@ const serverApi: Api = {
   reply: (itemId, body) => call('POST', `/inbox/${itemId}/reply`, { body }),
   redraft: (itemId, hint) => call('POST', `/inbox/${itemId}/redraft`, { hint }),
   bulkReply: (id, ids) => call('POST', `/stores/${id}/inbox/bulk-reply`, { ids }),
+  collectNow: (id, kind) => call('POST', `/stores/${id}/inbox/collect`, { kind }),
   upload: async (original, name) => {
     // 사진은 올리기 전에 줄인다 (비용). 영상은 서버가 올린 뒤 압축한다
     const file = await compressImage(original);

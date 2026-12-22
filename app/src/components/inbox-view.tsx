@@ -2,7 +2,7 @@
 
 import { CHANNELS, type InboxChannel, type InboxItem, type InboxQuery, type Sentiment } from '@lite/shared';
 import { Button, Card, ChannelIcon, Chip, Empty, Input, Segmented, Sheet, Skeleton, cn, useToast } from '@lite/ui';
-import { CheckCheck, Inbox as InboxIcon, MousePointerClick, Search, X } from 'lucide-react';
+import { CheckCheck, Inbox as InboxIcon, MousePointerClick, RefreshCw, Search, X } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { InboxRow } from '@/components/inbox-row';
@@ -46,6 +46,25 @@ function Inbox({ kind }: { kind: 'review' | 'comment' }) {
   const [bulk, setBulk] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bulkConfirm, setBulkConfirm] = useState(false);
+  const [collecting, setCollecting] = useState(false);
+
+  async function collectNow() {
+    setCollecting(true);
+    try {
+      const r = await api.collectNow(storeId!, kind);
+      const what = kind === 'review' ? '리뷰' : '댓글';
+      if (!r.connections) toast(`연결된 ${kind === 'review' ? '리뷰 채널' : '인스타 · 스레드'}이 없어요`, { tone: 'bad' });
+      else if (r.errors.length) toast(`가져오지 못했어요. ${r.errors[0]}`, { tone: 'bad' });
+      else if (kind === 'review') toast('리뷰를 가져오고 있어요. 몇 분 뒤에 보여요', { tone: 'ok' });
+      else toast(r.comments ? `새 ${what} ${r.comments}개를 가져왔어요` : `새 ${what}이 없어요`, { tone: 'ok' });
+      invalidate(`inbox:${storeId}`);
+      invalidate(`home:${storeId}`);
+    } catch (e) {
+      toast((e as Error).message || '가져오지 못했어요', { tone: 'bad' });
+    } finally {
+      setCollecting(false);
+    }
+  }
 
   const query: InboxQuery = { kind, status, channel, sentiment, q: search || undefined };
   const key = storeId ? `inbox:${storeId}:${JSON.stringify(query)}` : null;
@@ -90,17 +109,22 @@ function Inbox({ kind }: { kind: 'review' | 'comment' }) {
         title={kind === 'review' ? '리뷰함' : '댓글함'}
         sub={counts ? `답 안 한 ${kind === 'review' ? '리뷰' : '댓글'} ${counts.byKind[kind]}개` : ' '}
         action={
-          status === 'todo' &&
-          bulkable.length > 1 &&
-          (bulk ? (
-            <Button variant="secondary" size="sm" onClick={() => (setBulk(false), setPicked(new Set()))}>
-              <X className="size-4" /> 취소
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" size="sm" loading={collecting} onClick={collectNow}>
+              {!collecting && <RefreshCw className="size-4" />} {kind === 'review' ? '리뷰' : '댓글'} 가져오기
             </Button>
-          ) : (
-            <Button variant="soft" size="sm" onClick={() => (setBulk(true), setPicked(new Set(bulkable.map((i) => i.id))))}>
-              <CheckCheck className="size-4" /> 긍정 한 번에
-            </Button>
-          ))
+            {status === 'todo' &&
+              bulkable.length > 1 &&
+              (bulk ? (
+                <Button variant="secondary" size="sm" onClick={() => (setBulk(false), setPicked(new Set()))}>
+                  <X className="size-4" /> 취소
+                </Button>
+              ) : (
+                <Button variant="soft" size="sm" onClick={() => (setBulk(true), setPicked(new Set(bulkable.map((i) => i.id))))}>
+                  <CheckCheck className="size-4" /> 긍정 한 번에
+                </Button>
+              ))}
+          </div>
         }
       />
 

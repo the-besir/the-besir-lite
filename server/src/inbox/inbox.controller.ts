@@ -1,11 +1,12 @@
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query } from '@nestjs/common';
-import { ArrayMaxSize, IsArray, IsOptional, IsString, MaxLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import type { InboxQuery } from '@lite/shared';
 import { AiQueue } from '../ai/ai-queue.service';
 import { CurrentUser } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { StoreAccess } from '../auth/store-access';
 import { PrismaService } from '../prisma/prisma.service';
+import { LiteRoutines } from '../routines/lite-routines';
 import { InboxService } from './inbox.service';
 
 class ReplyDto {
@@ -13,6 +14,9 @@ class ReplyDto {
 }
 class RedraftDto {
   @IsOptional() @IsString() @MaxLength(200) hint?: string;
+}
+class CollectDto {
+  @IsIn(['review', 'comment']) kind!: 'review' | 'comment';
 }
 class BulkDto {
   @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) ids!: string[];
@@ -25,7 +29,16 @@ export class InboxController {
     private readonly ai: AiQueue,
     private readonly prisma: PrismaService,
     private readonly access: StoreAccess,
+    private readonly routines: LiteRoutines,
   ) {}
+
+  /** 지금 가져오기 (리뷰 · 댓글) */
+  @Post('stores/:id/inbox/collect')
+  @HttpCode(200)
+  async collect(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body() d: CollectDto) {
+    await this.access.store(u, id);
+    return this.routines.collectNow(id, d.kind);
+  }
 
   @Get('stores/:id/inbox')
   list(@CurrentUser() u: AuthUser, @Param('id') id: string, @Query() q: InboxQuery) {

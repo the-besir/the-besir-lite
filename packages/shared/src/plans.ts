@@ -24,7 +24,6 @@ export interface PlanMeta {
   /** 매출 연동: 포함 / 추가 요금 / 불가 */
   sales: 'included' | 'addon' | 'none';
   /** 수집 주기 (분) */
-  collectEveryMin: number;
   highlight?: boolean;
   tagline: string;
 }
@@ -33,25 +32,25 @@ export const PLANS: Record<PlanKey, PlanMeta> = {
   free: {
     key: 'free', name: '무료', monthly: 0, yearly: 0, stores: 1, extraStore: null,
     aiReplies: 30, aiPosts: 0, sns: false, analysis: 'summary', badReviewAlert: false,
-    autoReply: false, delivery: false, sales: 'none', collectEveryMin: 1440,
+    autoReply: false, delivery: false, sales: 'none',
     tagline: '네이버 리뷰부터 가볍게',
   },
   basic: {
     key: 'basic', name: '베이직', monthly: 9900, yearly: 99000, stores: 1, extraStore: 5000,
     aiReplies: null, aiPosts: 10, sns: true, analysis: 'full', badReviewAlert: true,
-    autoReply: false, delivery: false, sales: 'none', collectEveryMin: 480,
+    autoReply: false, delivery: false, sales: 'none',
     tagline: '리뷰 답글과 인스타를 한 번에',
   },
   pro: {
     key: 'pro', name: '프로', monthly: 19900, yearly: 199000, stores: 3, extraStore: 5000,
     aiReplies: null, aiPosts: 40, sns: true, analysis: 'full', badReviewAlert: true,
-    autoReply: true, delivery: true, sales: 'addon', collectEveryMin: 120, highlight: true,
+    autoReply: true, delivery: true, sales: 'addon', highlight: true,
     tagline: '자동 답글 · 배달앱까지',
   },
   plus: {
     key: 'plus', name: '프로 플러스', monthly: 29900, yearly: 299000, stores: null, extraStore: null,
     aiReplies: null, aiPosts: null, sns: true, analysis: 'full', badReviewAlert: true,
-    autoReply: true, delivery: true, sales: 'included', collectEveryMin: 60,
+    autoReply: true, delivery: true, sales: 'included',
     tagline: '여러 매장 · 매출까지 한눈에',
   },
 };

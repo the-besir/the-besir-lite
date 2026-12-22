@@ -20,7 +20,6 @@ const FEATURES: { label: string; get: (k: PlanKey) => string | boolean }[] = [
   { label: '자동 답글', get: (k) => PLANS[k].autoReply },
   { label: '배달앱 리뷰', get: (k) => PLANS[k].delivery },
   { label: '매출 연동', get: (k) => (PLANS[k].sales === 'included' ? true : PLANS[k].sales === 'addon' ? '+5,000원' : false) },
-  { label: '리뷰 확인 주기', get: (k) => { const m = PLANS[k].collectEveryMin; return m >= 1440 ? '하루 1번' : m >= 60 && m % 60 === 0 ? `${m / 60}시간마다` : `${m}분마다`; } },
 ];
 
 export default function PlanPage() {

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { use } from 'react';
 import { ArrowLeft, Mail, Phone, Store as StoreIcon } from 'lucide-react';
-import { ago, CHANNELS, PLANS } from '@lite/shared';
+import { ago, CHANNELS, planOf, PLANS } from '@lite/shared';
 import { Avatar, Badge, Card, CardHeader, ChannelIcon, Skeleton } from '@lite/ui';
 import { api } from '@/lib/api';
 import { CONN_STATUS, dateTime, SUB_STATUS, won } from '@/lib/fmt';
@@ -43,10 +43,10 @@ export default function OwnerDetail({ params }: { params: Promise<{ id: string }
             <Card className="p-5">
               <CardHeader className="p-0!" title="구독" />
               <div className="mt-3 flex items-center gap-2">
-                <span className="text-xl font-bold">{PLANS[data.owner.plan].name}</span>
+                <span className="text-xl font-bold">{planOf(data.owner.plan).name}</span>
                 <Badge tone={SUB_STATUS[data.owner.status].tone}>{SUB_STATUS[data.owner.status].label}</Badge>
               </div>
-              <div className="mt-1 text-sm text-ink-3">월 {won(PLANS[data.owner.plan].monthly)} · 마지막 사용 {data.owner.lastActiveAt ? ago(data.owner.lastActiveAt) : '-'}</div>
+              <div className="mt-1 text-sm text-ink-3">월 {won(planOf(data.owner.plan).monthly)} · 마지막 사용 {data.owner.lastActiveAt ? ago(data.owner.lastActiveAt) : '-'}</div>
               <div className="mt-4 border-t border-line pt-3">
                 <div className="mb-2 text-xs font-medium text-ink-3">결제 내역</div>
                 {data.payments.length ? (

@@ -1,6 +1,6 @@
 'use client';
 
-import { CHANNELS, PLANS } from '@lite/shared';
+import { CHANNELS, planOf, PLANS } from '@lite/shared';
 import { Avatar, Badge, Card } from '@lite/ui';
 import { Bell, CreditCard, Wallet, FileText, Headphones, Link2, LogOut, MessageSquareQuote, ReceiptText, Shield, Store, UserX } from 'lucide-react';
 import Link from 'next/link';
@@ -29,7 +29,7 @@ export default function SettingsPage() {
           </div>
           {sub && (
             <Link href="/settings/plan">
-              <Badge tone="brand">{PLANS[sub.plan].name} · 요금제 보기</Badge>
+              <Badge tone="brand">{planOf(sub.plan).name} · 요금제 보기</Badge>
             </Link>
           )}
         </Card>
@@ -41,7 +41,7 @@ export default function SettingsPage() {
         </SettingsGroup>
 
         <SettingsGroup title="계정">
-          <SettingsRow href="/settings/plan" icon={<CreditCard className="size-[18px]" />} title="요금제" detail={sub ? PLANS[sub.plan].name : ''} />
+          <SettingsRow href="/settings/plan" icon={<CreditCard className="size-[18px]" />} title="요금제" detail={sub ? planOf(sub.plan).name : ''} />
           <SettingsRow href="/settings/billing" icon={<Wallet className="size-[18px]" />} title="결제수단 · 결제 내역" detail={sub?.card ? `${sub.card.brand} •••• ${sub.card.last4}` : '토스페이먼츠 브랜드페이'} />
           <SettingsRow href="/settings/notifications" icon={<Bell className="size-[18px]" />} title="알림" detail="불만 리뷰 · 주간 리포트" />
         </SettingsGroup>

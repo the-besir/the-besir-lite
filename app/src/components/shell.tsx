@@ -3,7 +3,7 @@
 /**
  * 앱 틀. 넓은 화면(lg ≥ 1024px): 왼쪽 사이드바 + 위 막대. 휴대폰 · 앱: 위 머리(매장 바꾸기 · 알림) + 아래 탭 5개 (분석은 사이드바 · 홈에서).
  */
-import { isPaidPlan, PLANS, type Store } from '@lite/shared';
+import { isPaidPlan, planOf, PLANS, type Store } from '@lite/shared';
 import { Avatar, Badge, Button, Sheet, cn } from '@lite/ui';
 import { BarChart3, Bell, Check, ChevronDown, ChevronRight, Home, LogOut, MessageCircle, MessageSquareText, Plus, Settings, Sparkles, Store as StoreIcon, SquarePen } from 'lucide-react';
 import Link from 'next/link';
@@ -125,7 +125,7 @@ export function PlanCard({ className }: { className?: string }) {
   const { me } = useApp();
   const sub = me?.subscription;
   if (!sub) return null;
-  const plan = PLANS[sub.plan];
+  const plan = planOf(sub.plan);
   return (
     <Link href="/settings/plan" className={cn('block rounded-2xl bg-muted p-3.5 transition hover:bg-hover', className)}>
       <div className="flex items-center justify-between">

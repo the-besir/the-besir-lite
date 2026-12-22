@@ -1,6 +1,6 @@
 'use client';
 
-import { PLANS, type ToneSettings } from '@lite/shared';
+import { planOf, PLANS, type ToneSettings } from '@lite/shared';
 import { Badge, Button, Card, Chip, Field, Input, Switch, Textarea, cn, useToast } from '@lite/ui';
 import { Plus, Sparkles, X } from 'lucide-react';
 import Link from 'next/link';
@@ -25,7 +25,7 @@ export default function TonePage() {
   const [newBan, setNewBan] = useState('');
   const [saving, setSaving] = useState(false);
   const tpls = useQuery('tone-templates', () => api.toneTemplates());
-  const canAuto = PLANS[me?.subscription.plan ?? 'free']?.autoReply ?? false;
+  const canAuto = planOf(me?.subscription?.plan).autoReply;
 
   useEffect(() => {
     if (store) setT(structuredClone(store.tone));

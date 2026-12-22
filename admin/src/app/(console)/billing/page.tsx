@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { PLANS, type Payment, type PlanKey } from '@lite/shared';
+import { type Payment, type PlanKey, planOf, PLANS } from '@lite/shared';
 import { Badge, Card, CardHeader, Segmented, SegmentBar, Skeleton, StatTile } from '@lite/ui';
 import { DataTable, PageTitle } from '@/components/shell';
 import { api } from '@/lib/api';
@@ -68,7 +68,7 @@ export default function BillingPage() {
           cols={[
             { label: '날짜', cell: (p) => <span className="tabular text-ink-2">{dateTime(p.paidAt)}</span> },
             { label: '사장님', cell: (p) => <span className="font-medium">{nameOf(p.userId)}</span> },
-            { label: '요금제', cell: (p) => PLANS[p.plan].name },
+            { label: '요금제', cell: (p) => planOf(p.plan).name },
             { label: '금액', cell: (p) => won(p.amount), align: 'right' },
             { label: '상태', cell: (p) => <Badge tone={PAY[p.status].tone}>{PAY[p.status].label}</Badge> },
           ]}
@@ -76,7 +76,7 @@ export default function BillingPage() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="font-medium">
-                  {nameOf(p.userId)} <span className="text-sm font-normal text-ink-3">· {PLANS[p.plan].name}</span>
+                  {nameOf(p.userId)} <span className="text-sm font-normal text-ink-3">· {planOf(p.plan).name}</span>
                 </div>
                 <div className="text-xs text-ink-3 tabular">{dateTime(p.paidAt)}</div>
               </div>

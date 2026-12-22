@@ -47,6 +47,9 @@ export const PLANS: Record<PlanKey, PlanMeta> = {
   },
 };
 
+/** 요금제 키 → 정보. 모르는 키(없어진 베이직 · 프로 등)는 결제 전(free)으로 본다. 화면은 PLANS[x] 대신 이걸 쓴다 */
+export const planOf = (k: string | null | undefined): PlanMeta => (k && k in PLANS ? PLANS[k as PlanKey] : PLANS.free);
+
 /** 결제해서 고를 수 있는 요금제 */
 export const PLAN_KEYS: PlanKey[] = ['plus'];
 

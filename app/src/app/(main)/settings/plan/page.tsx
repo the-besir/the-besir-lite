@@ -1,6 +1,6 @@
 'use client';
 
-import { PLAN_KEYS, PLANS, won, type PlanKey } from '@lite/shared';
+import { PLAN_KEYS, type PlanKey, planOf, PLANS, won } from '@lite/shared';
 import { Badge, Button, Card, Meter, Segmented, cn } from '@lite/ui';
 import { Check, ChevronRight, CreditCard, Minus } from 'lucide-react';
 import Link from 'next/link';
@@ -33,7 +33,7 @@ export default function PlanPage() {
   const sub = subQ.data ?? me?.subscription;
 
   if (!sub) return null;
-  const cur = PLANS[sub.plan];
+  const cur = planOf(sub.plan);
   // 앱 스토어 정책: 앱 안에서는 결제하지 않고 웹으로 보낸다 (docs/PLAN.md 10장)
   const inApp = bridge?.isApp;
 

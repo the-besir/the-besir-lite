@@ -1,6 +1,6 @@
 'use client';
 
-import { PLANS, won } from '@lite/shared';
+import { planOf, PLANS, won } from '@lite/shared';
 import { Badge, Button, Card, useToast } from '@lite/ui';
 import { CreditCard, ExternalLink, Plus, Settings2 } from 'lucide-react';
 import { useState } from 'react';
@@ -112,7 +112,7 @@ export default function BillingPage() {
           {pays.data.map((p) => (
             <div key={p.id} className="flex items-center gap-3 px-5 py-3.5 text-sm">
               <span className="min-w-0 flex-1 truncate">
-                {new Date(p.paidAt).toLocaleDateString('ko-KR')} · {PLANS[p.plan].name}
+                {new Date(p.paidAt).toLocaleDateString('ko-KR')} · {planOf(p.plan).name}
               </span>
               <span className="font-semibold tabular">{won(p.amount)}</span>
               <Badge tone={p.status === 'paid' ? 'ok' : p.status === 'failed' ? 'bad' : 'neutral'}>

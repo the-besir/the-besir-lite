@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Search } from 'lucide-react';
-import { ago, PLANS, type PlanKey, type SubscriptionStatus } from '@lite/shared';
+import { ago, type PlanKey, planOf, PLANS, type SubscriptionStatus } from '@lite/shared';
 import { Avatar, Badge, Chip, Input, Skeleton } from '@lite/ui';
 import { ConnDots } from '@/components/conn-dots';
 import { DataTable, PageTitle } from '@/components/shell';
@@ -62,7 +62,7 @@ export default function OwnersPage() {
                 </span>
               ),
             },
-            { label: '요금제', cell: (o) => <span className="font-medium">{PLANS[o.plan].name}</span> },
+            { label: '요금제', cell: (o) => <span className="font-medium">{planOf(o.plan).name}</span> },
             { label: '상태', cell: (o) => <Badge tone={SUB_STATUS[o.status].tone}>{SUB_STATUS[o.status].label}</Badge> },
             { label: '매장', cell: (o) => `${o.stores}곳`, align: 'right' },
             { label: '연결', cell: (o) => <ConnDots c={o.connections} /> },
@@ -79,7 +79,7 @@ export default function OwnersPage() {
                   <Badge tone={SUB_STATUS[o.status].tone}>{SUB_STATUS[o.status].label}</Badge>
                 </div>
                 <div className="mt-0.5 text-xs text-ink-3">
-                  {PLANS[o.plan].name} · 매장 {o.stores}곳 · {o.lastActiveAt ? ago(o.lastActiveAt) : '-'}
+                  {planOf(o.plan).name} · 매장 {o.stores}곳 · {o.lastActiveAt ? ago(o.lastActiveAt) : '-'}
                 </div>
               </div>
               <ConnDots c={o.connections} />

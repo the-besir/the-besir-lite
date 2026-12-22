@@ -80,6 +80,11 @@ model AiUsage {
   units        Int      @default(0)
   inputTokens  Int      @default(0)
   outputTokens Int      @default(0)
+  /// 캐시에서 읽은 · 캐시에 쓴 입력 토큰 (Claude Code 는 대부분 여기로 간다)
+  cacheReadTokens  Int  @default(0)
+  cacheWriteTokens Int  @default(0)
+  /// 같은 일을 종량 API 로 했다면 낼 돈 (Claude Code 가 계산한 total_cost_usd). 구독이라 실제로 낸 돈은 아니다
+  costUsd      Float?
   ms           Int?
   createdAt    DateTime @default(now())
 

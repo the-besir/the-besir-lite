@@ -36,7 +36,7 @@ export interface AiTask {
 export interface AiOut {
   text: string;
   model?: string | null;
-  usage?: { input?: number; output?: number; ms?: number };
+  usage?: { input?: number; output?: number; cache?: number; cacheWrite?: number; costUsd?: number; ms?: number };
 }
 
 type P = Record<string, any>;
@@ -169,6 +169,9 @@ export class AiQueue {
           units: fin.units ?? 0,
           inputTokens: int(out.usage?.input),
           outputTokens: int(out.usage?.output),
+          cacheReadTokens: int(out.usage?.cache),
+          cacheWriteTokens: int(out.usage?.cacheWrite),
+          costUsd: typeof out.usage?.costUsd === 'number' && Number.isFinite(out.usage.costUsd) ? out.usage.costUsd : null,
           ms: out.usage?.ms != null ? int(out.usage.ms) : (j.startedAt ? Date.now() - j.startedAt.getTime() : null),
         },
       })

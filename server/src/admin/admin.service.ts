@@ -283,16 +283,19 @@ export class AdminService {
     days = Math.min(90, Math.max(1, days || 14));
     const L = await this.prisma.aiUsage.findMany({
       where: { createdAt: { gte: new Date(Date.now() - days * DAY) } },
-      select: { createdAt: true, kind: true, inputTokens: true, outputTokens: true, ms: true },
+      select: { createdAt: true, kind: true, model: true, inputTokens: true, outputTokens: true, cacheReadTokens: true, cacheWriteTokens: true, costUsd: true, ms: true },
     });
     const m = new Map<string, AiUsageRow & { msSum: number; msN: number }>();
     for (const u of L) {
       const date = kstDate(u.createdAt);
       const k = `${date}|${u.kind}`;
-      const r = m.get(k) ?? { date, kind: u.kind, jobs: 0, inputTokens: 0, outputTokens: 0, avgSec: 0, msSum: 0, msN: 0 };
+      const r = m.get(k) ?? { date, kind: u.kind, jobs: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, apiUsd: 0, avgSec: 0, msSum: 0, msN: 0 };
       r.jobs++;
       r.inputTokens += u.inputTokens;
       r.outputTokens += u.outputTokens;
+      r.cacheReadTokens += u.cacheReadTokens;
+      r.cacheWriteTokens += u.cacheWriteTokens;
+      r.apiUsd += u.costUsd ?? apiUsd(u);
       if (u.ms != null) {
         r.msSum += u.ms;
         r.msN++;
@@ -300,7 +303,7 @@ export class AdminService {
       m.set(k, r);
     }
     return [...m.values()]
-      .map(({ msSum, msN, ...r }) => ({ ...r, avgSec: msN ? Math.round(msSum / msN / 100) / 10 : 0 }))
+      .map(({ msSum, msN, ...r }) => ({ ...r, apiUsd: Math.round(r.apiUsd * 10_000) / 10_000, avgSec: msN ? Math.round(msSum / msN / 100) / 10 : 0 }))
       .sort((a, b) => b.date.localeCompare(a.date) || a.kind.localeCompare(b.kind));
   }
 
@@ -321,4 +324,19 @@ function jobNote(result: Prisma.JsonValue | null): string | null {
   if (typeof r.note === 'string') return r.note;
   if (r.empty === true || (r.visitorReviews === 0 && r.blogReviews === 0)) return '리뷰가 없습니다';
   return null;
+}
+
+/**
+ * 종량 API 값 ($ / 100만 토큰: 입력 · 출력 · 캐시 읽기 · 캐시 쓰기). 2026-12 기준.
+ * Claude Code 가 계산해 준 값(costUsd)이 없을 때만 쓴다. 모델을 모르면 Opus 로 본다
+ */
+const API_PRICE: Record<string, [number, number, number, number]> = {
+  opus: [4, 20, 0.2, 5],
+  sonnet: [2, 10, 0.1, 2.5],
+  haiku: [0.1, 0.5, 0.01, 0.125],
+};
+
+function apiUsd(u: { model: string | null; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number }) {
+  const [i, o, cr, cw] = API_PRICE[/haiku/.test(u.model ?? '') ? 'haiku' : /sonnet/.test(u.model ?? '') ? 'sonnet' : 'opus'];
+  return (u.inputTokens * i + u.outputTokens * o + u.cacheReadTokens * cr + u.cacheWriteTokens * cw) / 1e6;
 }

@@ -414,6 +414,10 @@ export interface AiUsageRow {
   jobs: number;
   inputTokens: number;
   outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  /** 같은 일을 종량 API 로 했다면 낼 돈 ($). 구독이라 실제로 낸 돈은 아니다 */
+  apiUsd: number;
   avgSec: number;
 }
 

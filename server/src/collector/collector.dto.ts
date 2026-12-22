@@ -70,7 +70,7 @@ export class AiFileDto extends WorkerBody {
 export class AiDoneDto extends WorkerBody {
   @IsString() @MaxLength(100_000) text!: string;
   @IsOptional() @IsString() @MaxLength(80) model?: string;
-  @IsOptional() @IsObject() usage?: { input?: number; output?: number; ms?: number };
+  @IsOptional() @IsObject() usage?: { input?: number; output?: number; cache?: number; cacheWrite?: number; costUsd?: number; ms?: number };
 }
 
 export class AiFailDto extends WorkerBody {

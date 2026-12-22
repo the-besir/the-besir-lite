@@ -94,7 +94,8 @@ interface CliResult {
   subtype?: string;
   is_error?: boolean;
   result?: string;
-  usage?: { input_tokens?: number; output_tokens?: number };
+  usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
+  total_cost_usd?: number;
   duration_ms?: number;
   modelUsage?: Record<string, { outputTokens?: number }>;
 }
@@ -121,6 +122,10 @@ export function parseCli(raw: string): AiOut {
     usage: {
       input: r.usage?.input_tokens ?? 0,
       output: r.usage?.output_tokens ?? 0,
+      cache: r.usage?.cache_read_input_tokens ?? 0,
+      cacheWrite: r.usage?.cache_creation_input_tokens ?? 0,
+      // 구독이라 실제로 내는 돈은 아니다: API 로 바꾸면 얼마인지 보려고 남긴다
+      ...(typeof r.total_cost_usd === 'number' ? { costUsd: r.total_cost_usd } : {}),
       ...(typeof r.duration_ms === 'number' ? { ms: r.duration_ms } : {}),
     },
   };

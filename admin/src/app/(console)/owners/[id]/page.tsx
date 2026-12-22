@@ -1,17 +1,30 @@
 'use client';
 
 import Link from 'next/link';
-import { use } from 'react';
+import { use, useState } from 'react';
 import { ArrowLeft, Mail, Phone, Store as StoreIcon } from 'lucide-react';
 import { ago, CHANNELS, planOf, PLANS } from '@lite/shared';
-import { Avatar, Badge, Card, CardHeader, ChannelIcon, Skeleton } from '@lite/ui';
+import { Avatar, Badge, Button, Card, CardHeader, ChannelIcon, Skeleton } from '@lite/ui';
 import { api } from '@/lib/api';
 import { CONN_STATUS, dateTime, SUB_STATUS, won } from '@/lib/fmt';
-import { useQuery } from '@/lib/query';
+import { invalidate, useQuery } from '@/lib/query';
 
 export default function OwnerDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { data } = useQuery(`owner:${id}`, () => api.owner(id));
+  const [resetting, setResetting] = useState(false);
+  async function reset() {
+    if (!confirm('이 사장님 구독을 결제 전으로 돌릴까요? 결제 기록과 등록한 결제수단은 그대로 남아요.')) return;
+    setResetting(true);
+    try {
+      await api.resetSubscription(id);
+      invalidate(`owner:${id}`);
+    } catch (e) {
+      alert(e instanceof Error ? e.message : '바꾸지 못했어요');
+    } finally {
+      setResetting(false);
+    }
+  }
 
   return (
     <>
@@ -47,6 +60,11 @@ export default function OwnerDetail({ params }: { params: Promise<{ id: string }
                 <Badge tone={SUB_STATUS[data.owner.status].tone}>{SUB_STATUS[data.owner.status].label}</Badge>
               </div>
               <div className="mt-1 text-sm text-ink-3">월 {won(planOf(data.owner.plan).monthly)} · 마지막 사용 {data.owner.lastActiveAt ? ago(data.owner.lastActiveAt) : '-'}</div>
+              {data.owner.plan !== 'free' && (
+                <Button size="sm" variant="outline" className="mt-3" loading={resetting} onClick={reset}>
+                  결제 전으로 돌리기 (시험용)
+                </Button>
+              )}
               <div className="mt-4 border-t border-line pt-3">
                 <div className="mb-2 text-xs font-medium text-ink-3">결제 내역</div>
                 {data.payments.length ? (

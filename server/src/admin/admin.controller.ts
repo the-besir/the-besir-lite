@@ -32,6 +32,13 @@ export class AdminController {
     return this.svc.owner(id);
   }
 
+  /** 시험용: 구독을 '결제 전'으로 (결제 기록 · 등록한 결제수단은 그대로) */
+  @Post('owners/:id/reset-subscription')
+  @HttpCode(200)
+  resetSubscription(@CurrentUser() u: AuthUser, @Param('id') id: string) {
+    return this.svc.resetSubscription(u.id, id);
+  }
+
   @Get('workers')
   workers() {
     return this.svc.workers();

@@ -140,6 +140,30 @@ export class AdminService {
     };
   }
 
+  /** 시험용: 구독을 '결제 전'으로 되돌린다. 결제 기록 · 결제수단은 지우지 않는다 */
+  async resetSubscription(actorId: string, userId: string) {
+    const s = await this.prisma.subscription.findUnique({ where: { userId } });
+    if (!s) throw new NotFoundException('구독을 찾을 수 없어요.');
+    await this.prisma.subscription.update({
+      where: { id: s.id },
+      data: {
+        plan: 'free',
+        status: 'free',
+        trialEndsAt: null,
+        currentPeriodStart: null,
+        currentPeriodEnd: null,
+        nextChargeAt: null,
+        cancelAtPeriodEnd: false,
+        canceledAt: null,
+        pendingPlan: null,
+        pendingCycle: null,
+        failures: 0,
+      },
+    });
+    await this.audit.log({ actorId, action: 'subscription.reset', target: 'Subscription', targetId: s.id, diff: { from: { plan: s.plan, status: s.status } } });
+    return this.owner(userId);
+  }
+
   // ───────── 맥미니
 
   async workers(): Promise<WorkerView[]> {

@@ -15,6 +15,7 @@ export interface AdminApi {
   summary(): Promise<AdminSummary>;
   owners(q: { q?: string; plan?: PlanKey | 'all'; status?: SubscriptionStatus | 'all' }): Promise<AdminOwner[]>;
   owner(id: string): Promise<OwnerDetail>;
+  resetSubscription(id: string): Promise<OwnerDetail>;
   workers(): Promise<Worker[]>;
   issueWorker(v: { name: string; kind: 'browser' | 'ai' }): Promise<{ worker: Worker; key: string }>;
   revokeWorker(id: string): Promise<void>;
@@ -68,6 +69,7 @@ const server: AdminApi = {
   summary: () => call('GET', '/admin/summary'),
   owners: (q) => call('GET', `/admin/owners${qs(q)}`),
   owner: (id) => call('GET', `/admin/owners/${id}`),
+  resetSubscription: (id) => call('POST', `/admin/owners/${id}/reset-subscription`),
   workers: () => call('GET', '/admin/workers'),
   issueWorker: (v) => call('POST', '/admin/workers', v),
   revokeWorker: (id) => call('DELETE', `/admin/workers/${id}`),

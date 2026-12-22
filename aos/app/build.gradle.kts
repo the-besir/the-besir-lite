@@ -14,9 +14,9 @@ val keystore = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
-// 자리표시 값: 출시 전에 실제 도메인으로 바꾼다
-val startUrl = "https://app.thebesir-lite.com"
-val hosts = "app.thebesir-lite.com"
+// 사장님 웹 주소 (Vercel the-besir-lite-app)
+val startUrl = "https://lite.the-besir.com"
+val hosts = "lite.the-besir.com"
 // 개발 빌드만: ./gradlew installDebug -PliteStartUrl=http://10.0.2.2:16000 (에뮬레이터에서 맥의 localhost)
 val devStartUrl = providers.gradleProperty("liteStartUrl").orNull
 
@@ -25,7 +25,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        // 자리표시 값: 출시 전에 실제 applicationId 로 바꾼다 (Play 에 한 번 올리면 못 바꾼다)
+        // Play 에 한 번 올리면 못 바꾼다
         applicationId = "kr.thebesir.lite"
         minSdk = 26
         targetSdk = 36

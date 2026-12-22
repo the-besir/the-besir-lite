@@ -14,8 +14,8 @@ settings:
     CURRENT_PROJECT_VERSION: 1
     SWIFT_VERSION: "5.0"
     CODE_SIGN_STYLE: Automatic
-    # Apple Developer 팀 ID (developer.apple.com → Membership). 출시 전에 채운다. 비우면 Xcode 에서 팀을 고른다
-    DEVELOPMENT_TEAM: ""
+    # Apple Developer 팀 ID (developer.apple.com → Membership). 안성깍두기 앱과 같은 팀
+    DEVELOPMENT_TEAM: 43599V7UL7
     INFOPLIST_FILE: App/Info.plist
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -43,10 +43,10 @@ targets:
       base:
         TARGETED_DEVICE_FAMILY: "1"   # iPhone 전용. 타깃에 둬야 XcodeGen 기본값(1,2)을 덮는다
         PRODUCT_NAME: TheBesirLite
-        # 자리표시 값: 출시 전에 실제 번들 ID · 도메인으로 바꾼다
+        # 번들 ID 는 App Store 에 올린 뒤로 못 바꾼다
         PRODUCT_BUNDLE_IDENTIFIER: kr.thebesir.lite
         LITE_DISPLAY_NAME: 더비서 라이트   # 홈 화면 이름(스토어 이름과 같게)
-        LITE_START_URL: https://app.thebesir-lite.com
+        LITE_START_URL: https://lite.the-besir.com
         # 앱 안에서 여는 호스트(쉼표로 여러 개). 나머지 http(s) 주소는 Safari 화면으로 연다
-        LITE_HOSTS: app.thebesir-lite.com
+        LITE_HOSTS: lite.the-besir.com
     scheme: {}

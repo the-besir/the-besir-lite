@@ -4,15 +4,15 @@
 # 전제: project.yml 의 DEVELOPMENT_TEAM 을 채웠고, Xcode → Settings → Accounts 에 그 팀 계정이 로그인돼 있고,
 #       App Store Connect 에 같은 번들 ID 로 앱이 만들어져 있다. 빌드 번호(CURRENT_PROJECT_VERSION)는 매번 올린다.
 # App Store Connect API 키로 올리려면(Xcode 로그인 없이): ios/asc-api-key.p8 (레포 제외) 를 두고
-#       ASC_KEY_ID · ASC_ISSUER_ID 환경변수를 넣는다. 키 · ID 는 이 파일에 적지 않는다.
+#       키 ID · 발급자 ID 는 아래 기본값(안성깍두기와 같은 팀 키). 다른 키면 ASC_KEY_ID · ASC_ISSUER_ID 로 바꾼다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 KEY=$PWD/asc-api-key.p8
 AUTH=()
+# 키 ID · 발급자 ID 는 비밀이 아니다(.p8 없이는 못 쓴다). 안성깍두기 앱과 같은 팀 키
 if [[ -f $KEY ]]; then
-  : ${ASC_KEY_ID:?asc-api-key.p8 를 쓰려면 ASC_KEY_ID 를 넣어 주세요}
-  : ${ASC_ISSUER_ID:?asc-api-key.p8 를 쓰려면 ASC_ISSUER_ID 를 넣어 주세요}
-  AUTH=(-authenticationKeyPath $KEY -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID)
+  AUTH=(-authenticationKeyPath $KEY -authenticationKeyID ${ASC_KEY_ID:-N6QBRNT77C} \
+    -authenticationKeyIssuerID ${ASC_ISSUER_ID:-f6c1247b-7ad5-478e-9e61-aaa60888945c})
 fi
 TEAM=$(awk '/DEVELOPMENT_TEAM:/ {gsub(/"/, "", $2); print $2; exit}' project.yml)
 [[ -z $TEAM ]] && { echo "project.yml 의 DEVELOPMENT_TEAM(Apple 팀 ID)을 먼저 채워 주세요"; exit 1; }

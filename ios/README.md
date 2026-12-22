@@ -4,7 +4,7 @@
 
 | 타깃 · 스킴 | 앱 이름 | 번들 ID | 여는 주소 |
 |---|---|---|---|
-| Lite | 더비서 라이트 | kr.thebesir.lite (자리표시) | https://app.thebesir-lite.com (자리표시) |
+| Lite | 더비서 라이트 | kr.thebesir.lite | https://lite.the-besir.com |
 
 이름 · 번들 ID · 주소는 `project.yml` 의 `LITE_*` · `PRODUCT_BUNDLE_IDENTIFIER` 에서 바꾼다.
 버전은 `MARKETING_VERSION`(1.0.0) · `CURRENT_PROJECT_VERSION`(빌드 번호, 올릴 때마다 +1).

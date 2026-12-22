@@ -7,6 +7,7 @@ import { StoreAccess } from '../auth/store-access';
 import { aiPostsLeft } from '../billing/limits';
 import { AccountService } from '../core/account.service';
 import { MediaCompressor } from '../files/media-compress';
+import { StorageService } from '../files/storage.service';
 import { MetaClient, type PubMedia } from '../meta/meta.client';
 import { SnsService } from '../meta/sns.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -70,6 +71,7 @@ export class PostsService {
     private readonly sns: SnsService,
     private readonly video: VideoRenderer,
     private readonly compressor: MediaCompressor,
+    private readonly storage: StorageService,
   ) {}
 
   /** AI 게시글 3안 (사람이 기다림) */
@@ -179,11 +181,30 @@ export class PostsService {
     return toPost(p);
   }
 
+  /** 예약 · 초안은 취소, 실패 · 취소된 게시물은 지운다 (사진 · 영상 파일도 저장소에서) */
   async cancel(u: AuthUser, id: string) {
     const { post } = await this.access.post(u, id);
+    if (['failed', 'canceled'].includes(post.status)) return this.remove(id);
     if (!['draft', 'scheduled'].includes(post.status)) throw new BadRequestException('이미 올렸거나 올리는 중이에요.');
     const p = await this.prisma.post.update({ where: { id }, data: { status: 'canceled' }, include: INC });
     return toPost(p);
+  }
+
+  private async remove(id: string) {
+    if (this.running.has(id)) throw new BadRequestException('지금 올리는 중이에요.');
+    const media = await this.prisma.postMedia.findMany({ where: { postId: id } });
+    await this.prisma.post.delete({ where: { id } });
+    // 다른 게시물이 같은 파일을 쓰지 않을 때만 지운다
+    const urls = [...new Set(media.flatMap((m) => [m.url, m.sourceUrl, m.overlayUrl]).filter((x): x is string => !!x))];
+    for (const url of urls) {
+      const used = await this.prisma.postMedia.count({ where: { OR: [{ url }, { sourceUrl: url }, { overlayUrl: url }] } });
+      if (used) continue;
+      await this.storage
+        .remove(url)
+        .then(() => this.prisma.file.deleteMany({ where: { url } }))
+        .catch((e: Error) => this.logger.warn(`파일 지우기 실패 ${url}: ${e.message}`));
+    }
+    return { deleted: true };
   }
 
   /** 실패 · 일부 실패한 게시물 다시 올리기: 실패 · 건너뛴(연결 안 됨) 채널만 다시, 이미 올라간 채널은 그대로 */

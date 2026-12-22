@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createHash, createHmac } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
@@ -89,6 +89,20 @@ export class StorageService {
     const r = await fetch(url, { signal: AbortSignal.timeout(30_000) });
     if (!r.ok) throw new Error(`파일을 받지 못했어요 (${r.status})`);
     return Buffer.from(await r.arrayBuffer());
+  }
+
+  /** 우리 저장소 파일 지우기 (없으면 조용히 넘어감) */
+  async remove(url: string): Promise<void> {
+    const key = this.keyOf(url);
+    if (!key) return;
+    const s3 = this.s3;
+    if (!s3) {
+      await unlink(join(StorageService.localDir(), key)).catch(() => undefined);
+      return;
+    }
+    const u = `${s3.endpoint}/${s3.bucket}/${key.split('/').map(encodeURIComponent).join('/')}`;
+    const r = await fetch(u, { method: 'DELETE', headers: signV4('DELETE', u, Buffer.alloc(0), 'application/octet-stream', s3) });
+    if (!r.ok && r.status !== 404) throw new Error(`저장소 삭제 실패 ${r.status}: ${(await r.text()).slice(0, 200)}`);
   }
 
   /** 공개 주소 → 디스크 파일 (큰 영상: 메모리에 다 올리지 않고 흘려 받는다) */

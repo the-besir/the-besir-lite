@@ -159,6 +159,25 @@ export default function PostsPage() {
                   <RotateCw className="size-4" /> 다시 올리기
                 </Button>
               )}
+              {(open.status === 'failed' || open.status === 'canceled') && (
+                <Button
+                  variant="outline"
+                  className="mt-5 ml-2"
+                  onClick={async () => {
+                    if (!confirm('이 게시물을 지울까요? 사진 · 영상도 같이 지워져요.')) return;
+                    try {
+                      await api.deletePost(open.id);
+                      invalidate(`posts:${storeId}`);
+                      setOpen(null);
+                      toast('게시물을 지웠어요');
+                    } catch (e) {
+                      toast((e as Error).message || '지우지 못했어요', { tone: 'bad' });
+                    }
+                  }}
+                >
+                  <Trash2 className="size-4" /> 삭제
+                </Button>
+              )}
               {open.status === 'scheduled' && (
                 <Button
                   variant="outline"

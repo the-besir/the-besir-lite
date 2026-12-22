@@ -1,0 +1,14 @@
+/// 사장님 동의 기록. 항목(kind)마다 한 줄, 바꿀 때마다 감사로그(consent.agree · consent.withdraw)에도 남긴다.
+/// kind: thirdParty(개인정보 제3자 제공, 필수 · 동의 후 철회 불가 — 철회는 탈퇴) · marketing(마케팅 정보 수신, 선택)
+model Consent {
+  id        String   @id @default(uuid(7))
+  userId    String
+  kind      String
+  agreed    Boolean
+  /// 동의할 때 본 문서 시행일 (LEGAL_VERSION)
+  version   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, kind])
+}

@@ -10,6 +10,8 @@ import type {
   Analytics,
   CaptionDraft,
   ChannelKey,
+  ConsentKind,
+  ConsentState,
   Connection,
   HomeSummary,
   InboxCounts,
@@ -86,6 +88,8 @@ export interface Api {
   cancel(): Promise<Subscription>;
   resume(): Promise<Subscription>;
   logout(): Promise<void>;
+  consents(): Promise<ConsentState[]>;
+  setConsent(kind: ConsentKind, agreed: boolean): Promise<ConsentState>;
   /** 탈퇴 (연결 · 구독 해지 · 개인정보 삭제). 앱 스토어는 앱 안에서 탈퇴할 수 있어야 한다 */
   deleteAccount(): Promise<void>;
 }
@@ -172,6 +176,8 @@ const serverApi: Api = {
   changePlan: (plan, cycle) => call('POST', '/subscription', { plan, cycle }),
   cancel: () => call('POST', '/subscription/cancel'),
   resume: () => call('POST', '/subscription/resume'),
+  consents: () => call('GET', '/me/consents'),
+  setConsent: (kind, agreed) => call('PUT', `/me/consents/${kind}`, { agreed }),
   logout: async () => {
     await fetch('/auth/logout', { method: 'POST' });
   },

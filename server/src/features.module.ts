@@ -10,6 +10,7 @@ import { CollectorController } from './collector/collector.controller';
 import { CollectorService } from './collector/collector.service';
 import { FixedWorkers } from './collector/fixed-workers';
 import { WorkerGuard } from './collector/worker.guard';
+import { ConsentsController } from './consents/consents.controller';
 import { ConnectionsController } from './connections/connections.controller';
 import { ConnectionsService } from './connections/connections.service';
 import { FilesController } from './files/files.controller';
@@ -40,6 +41,7 @@ import { TemplatesService } from './templates/templates.service';
     ConnectionsController,
     BillingController,
     NotificationsController,
+    ConsentsController,
     CollectorController,
     AdminController,
     TemplatesController,

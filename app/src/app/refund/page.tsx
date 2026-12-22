@@ -15,7 +15,7 @@ export default function RefundPage() {
       intro={<p>{SERVICE} 유료 요금제의 해지, 청약철회, 환불 기준입니다. 「전자상거래 등에서의 소비자보호에 관한 법률」 등 관련 법령이 이 정책보다 회원에게 유리하면 법령을 따릅니다.</p>}
     >
       <Article n={1} title="요금제">
-        <p>무료 요금제와 무료 체험 기간은 없습니다. 요금제는 {ex.name} 하나이며 월간 {won(ex.monthly)}, 연간 {won(ex.yearly)}(2개월 할인)입니다. 서비스는 결제한 날부터 쓸 수 있습니다.</p>
+        <p>무료 요금제와 무료 체험 기간은 없습니다. 구독은 하나이며 모든 기능을 쓸 수 있고, 월간 {won(ex.monthly)}, 연간 {won(ex.yearly)}(2개월 할인)입니다. 서비스는 결제한 날부터 쓸 수 있습니다.</p>
       </Article>
 
       <Article n={2} title="구독 해지">
@@ -43,7 +43,7 @@ export default function RefundPage() {
           ]}
         />
         <p className="rounded-xl bg-muted px-4 py-3 text-[14px]">
-          예시: {ex.name} 연간 {won(ex.yearly)}을 결제하고 {used}개월 쓴 뒤 환불하면 {won(ex.yearly)} − ({won(ex.monthly)} × {used}개월) = <b>{won(refund)}</b>을 환불합니다.
+          예시: 연간 {won(ex.yearly)}을 결제하고 {used}개월 쓴 뒤 환불하면 {won(ex.yearly)} − ({won(ex.monthly)} × {used}개월) = <b>{won(refund)}</b>을 환불합니다.
         </p>
       </Article>
 

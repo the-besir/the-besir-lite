@@ -129,7 +129,7 @@ export function PlanCard({ className }: { className?: string }) {
   return (
     <Link href="/settings/plan" className={cn('block rounded-2xl bg-muted p-3.5 transition hover:bg-hover', className)}>
       <div className="flex items-center justify-between">
-        <span className="text-[13px] font-bold">{plan.name} 요금제</span>
+        <span className="text-[13px] font-bold">{plan.name}</span>
         {sub.status === 'past_due' ? <Badge tone="bad">결제 실패</Badge> : sub.plan !== 'free' ? <Badge tone="ok">이용 중</Badge> : null}
       </div>
       <p className="mt-1 text-xs text-ink-3">{plan.tagline}</p>

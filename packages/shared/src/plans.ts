@@ -1,6 +1,6 @@
 /**
  * 요금제 (docs/PLAN.md 4장). 금액은 VAT 포함 원.
- * 2026-12-22: 무료 · 베이직 · 프로를 없애고 '프로 플러스' 하나. 결제해야 시작한다.
+ * 2026-12-22: 무료 · 베이직 · 프로를 없애고 구독 하나(모든 기능). 결제해야 시작한다. 키는 plus 로 둔다(이름은 화면에 '더비서 라이트 구독').
  * free 는 고르는 요금제가 아니라 '아직 결제 전 · 해지 끝남' 상태 (모든 기능 막힘).
  */
 
@@ -40,10 +40,10 @@ export const PLANS: Record<PlanKey, PlanMeta> = {
     tagline: '결제하면 바로 시작해요',
   },
   plus: {
-    key: 'plus', name: '프로 플러스', monthly: 69000, yearly: 690000, stores: null, extraStore: null,
+    key: 'plus', name: '더비서 라이트 구독', monthly: 69000, yearly: 690000, stores: null, extraStore: null,
     aiReplies: null, aiPosts: null, sns: true, analysis: 'full', badReviewAlert: true,
     autoReply: true, delivery: true, sales: 'included', highlight: true,
-    tagline: '리뷰 답글 · 인스타 · 스레드 · 자동 답글까지 전부',
+    tagline: '모든 기능을 제한 없이',
   },
 };
 

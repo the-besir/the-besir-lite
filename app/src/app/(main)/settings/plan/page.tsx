@@ -93,7 +93,6 @@ export default function PlanPage() {
                       <Card key={c} className={cn('relative flex flex-col p-4 lg:p-5', yearly && 'ring-2 ring-brand')}>
                         {yearly && <span className="absolute -top-3 left-4 rounded-full bg-brand px-2.5 py-1 text-xs font-bold text-white">2개월 할인</span>}
                         <p className="text-[13px] font-semibold text-ink-3">{yearly ? '연간' : '월간'}</p>
-                        <p className="mt-1 text-[15px] font-bold">{p.name}</p>
                         <p className="mt-3">
                           <span className="text-[24px] font-extrabold tracking-tight lg:text-[28px]">{(yearly ? p.yearly : p.monthly).toLocaleString('ko-KR')}</span>
                           <span className="text-sm font-semibold text-ink-3">원 / {yearly ? '년' : '월'}</span>
@@ -112,7 +111,7 @@ export default function PlanPage() {
                   <div className="flex items-center gap-3">
                     <PlanArt plan={k} className="size-12 shrink-0" />
                     <div>
-                      <p className="text-[15px] font-bold">{p.name}에 들어 있는 것</p>
+                      <p className="text-[15px] font-bold">구독하면 모두 쓸 수 있어요</p>
                       <p className="text-xs text-ink-3">{p.tagline}</p>
                     </div>
                   </div>

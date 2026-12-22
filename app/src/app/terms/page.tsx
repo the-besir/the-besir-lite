@@ -1,4 +1,4 @@
-import { PLAN_KEYS, PLANS, won } from '@lite/shared';
+import { PLANS, won } from '@lite/shared';
 import Link from 'next/link';
 import { Article, Fill, LegalPage, Ol, Table, Ul } from '@/components/legal';
 import { COMPANY, EFFECTIVE, SERVICE } from '@/lib/legal';
@@ -28,7 +28,7 @@ export default function TermsPage() {
           <li>&lsquo;외부 플랫폼&rsquo;이란 네이버 플레이스 · 스마트플레이스, 인스타그램, 스레드 등 회원의 매장 정보 · 리뷰 · 게시물이 있는 회사 밖의 서비스를 말합니다.</li>
           <li>&lsquo;외부 계정&rsquo;이란 회원이 외부 플랫폼에서 쓰는 계정과 그 로그인 정보 · 연결 권한을 말합니다.</li>
           <li>&lsquo;AI 결과물&rsquo;이란 서비스가 인공지능을 이용해 만든 리뷰 분류, 답글 초안, 게시글 문구, 해시태그, 분석 내용을 말합니다.</li>
-          <li>&lsquo;유료 서비스&rsquo;란 회원이 요금을 내고 이용하는 요금제(프로 플러스)를 말합니다.</li>
+          <li>&lsquo;유료 서비스&rsquo;란 회원이 요금을 내고 이용하는 구독(월간 · 연간)을 말합니다. 구독하면 서비스의 모든 기능을 쓸 수 있습니다.</li>
         </Ol>
       </Article>
 
@@ -95,13 +95,13 @@ export default function TermsPage() {
 
       <Article n={8} title="유료 서비스와 요금">
         <Ol>
-          <li>요금제와 요금은 다음과 같습니다. 금액은 부가가치세 포함입니다.
+          <li>구독 요금은 다음과 같습니다. 금액은 부가가치세 포함이며, 어느 쪽이든 모든 기능을 쓸 수 있습니다.
             <Table
-              head={['요금제', '월간', '연간 (2개월 할인)', '포함 매장']}
-              rows={PLAN_KEYS.map((k) => {
-                const p = PLANS[k];
-                return [p.name, won(p.monthly), won(p.yearly), p.stores == null ? '제한 없음' : `${p.stores}곳`];
-              })}
+              head={['구분', '요금']}
+              rows={[
+                ['월간', `${won(PLANS.plus.monthly)} / 월`],
+                ['연간 (2개월 할인)', `${won(PLANS.plus.yearly)} / 년`],
+              ]}
             />
           </li>
           <li>무료 요금제와 무료 체험 기간은 없습니다. 서비스는 요금제를 결제한 날부터 쓸 수 있으며, 결제하기 전에는 가입 정보 · 요금제 · 결제 화면만 쓸 수 있습니다.</li>

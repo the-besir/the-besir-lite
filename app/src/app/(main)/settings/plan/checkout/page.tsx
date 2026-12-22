@@ -59,7 +59,7 @@ function Checkout() {
       invalidate('subscription');
       invalidate('payments');
       refresh();
-      toast(`${p.name} 요금제 결제가 끝났어요`, { tone: 'ok' });
+      toast(`결제가 끝났어요`, { tone: 'ok' });
       router.replace('/settings/plan');
     } catch (e) {
       toast((e as Error).message, { tone: 'bad' });
@@ -89,7 +89,7 @@ function Checkout() {
               <PlanArt plan={plan} className="size-20 shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] text-ink-3">더비서 라이트 구독</p>
-                <p className="text-[17px] font-bold">{p.name} 요금제</p>
+                <p className="text-[17px] font-bold">{cycle === 'yearly' ? '연간' : '월간'} 구독</p>
                 <p className="mt-0.5 text-[13px] text-ink-3">{p.tagline}</p>
                 <p className="mt-2 text-[15px] font-bold tabular">{won(price)}</p>
               </div>

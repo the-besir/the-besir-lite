@@ -119,7 +119,7 @@ export class BillingService {
     const paying = s.status === 'active' || s.status === 'past_due';
     if (!paying) {
       const amount = chargeAmount(P, cycle, stores);
-      const r = await this.pay(u.id, plan, cycle, amount, `더비서 라이트 ${P.name} (${cycle === 'yearly' ? '연간' : '월간'})`);
+      const r = await this.pay(u.id, plan, cycle, amount, `${P.name} (${cycle === 'yearly' ? '연간' : '월간'})`);
       if (!r.ok) throw new BadRequestException(`결제하지 못했어요. ${r.reason}`);
       const end = periodEnd(now, cycle);
       await this.prisma.subscription.update({
@@ -143,7 +143,7 @@ export class BillingService {
       const to = chargeAmount(P, cycle, stores);
       const diff = prorate(from, to, s.currentPeriodStart ?? now, s.currentPeriodEnd ?? periodEnd(now, cycle), now);
       if (diff > 0) {
-        const r = await this.pay(u.id, plan, cycle, diff, `더비서 라이트 ${P.name} 올리기 (남은 기간)`);
+        const r = await this.pay(u.id, plan, cycle, diff, `${P.name} 올리기 (남은 기간)`);
         if (!r.ok) throw new BadRequestException(`결제하지 못했어요. ${r.reason}`);
       }
       await this.prisma.subscription.update({
@@ -251,7 +251,7 @@ export class BillingService {
     const cycle = (s.pendingCycle ?? s.cycle) as Cycle;
     const stores = (await this.account.usage(s.userId)).stores;
     const amount = chargeAmount(PLANS[plan], cycle, stores);
-    const r = await this.pay(s.userId, plan, cycle, amount, `더비서 라이트 ${PLANS[plan].name} 정기결제`);
+    const r = await this.pay(s.userId, plan, cycle, amount, `${PLANS[plan].name} 정기결제`);
     const dueAt = s.currentPeriodEnd ?? s.nextChargeAt ?? now;
     if (r.ok) {
       const end = periodEnd(dueAt, cycle);

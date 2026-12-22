@@ -1,6 +1,5 @@
 'use client';
 
-import { TRIAL_DAYS } from '@lite/shared';
 import { Button, Input, BrandLogo } from '@lite/ui';
 import { MessageSquareHeart, Sparkles, Wand2 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
@@ -85,11 +84,11 @@ function Login() {
             <Logo size={32} />
           </div>
           <h1 className="mt-8 text-[28px] leading-tight font-extrabold tracking-tight lg:mt-0">
-            {TRIAL_DAYS}일 동안
+            리뷰 답글부터 인스타까지
             <br />
-            모든 기능을 무료로
+            AI 비서와 함께
           </h1>
-          <p className="mt-2 text-[15px] text-ink-3">카드 등록 없이 시작해요. 자동 결제 없음.</p>
+          <p className="mt-2 text-[15px] text-ink-3">무료 요금제로 시작해요. 카드 등록 없이 가입할 수 있어요.</p>
 
           {err && <p className="mt-5 rounded-xl bg-bad-soft px-4 py-3 text-sm text-bad">{ERR[err] ?? '로그인하지 못했어요.'}</p>}
 

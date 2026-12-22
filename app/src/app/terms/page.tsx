@@ -1,4 +1,4 @@
-import { PLANS, TRIAL_DAYS, won } from '@lite/shared';
+import { PLANS, won } from '@lite/shared';
 import Link from 'next/link';
 import { Article, Fill, LegalPage, Ol, Table, Ul } from '@/components/legal';
 import { COMPANY, EFFECTIVE, SERVICE } from '@/lib/legal';
@@ -104,7 +104,7 @@ export default function TermsPage() {
               })}
             />
           </li>
-          <li>처음 가입하면 {TRIAL_DAYS}일 동안 {PLANS.pro.name} 요금제를 무료로 씁니다. 체험에는 결제수단 등록이 필요 없고, 체험이 끝나면 자동으로 결제되지 않고 무료 요금제로 바뀝니다.</li>
+          <li>무료 체험 기간은 없습니다. 가입하면 {PLANS.free.name} 요금제로 시작하고, 유료 요금제는 결제한 날부터 씁니다.</li>
           <li>유료 요금제는 회원이 결제수단(토스페이먼츠 브랜드페이)을 등록하고 동의하면 첫 결제를 하고, 이후 월간은 매달, 연간은 매년 같은 날에 자동으로 결제됩니다(정기결제).</li>
           <li>요금제를 올리면 남은 기간에 대한 차액을 바로 결제하고 바로 적용합니다. 요금제를 내리거나 결제 주기를 바꾸면 다음 결제일부터 적용합니다.</li>
           <li>정기결제가 실패하면 1일, 3일, 5일 뒤에 다시 결제를 시도하고 그때마다 알립니다. 모두 실패하면 무료 요금제로 바뀌며, 저장된 데이터는 그대로 남습니다.</li>
@@ -114,7 +114,7 @@ export default function TermsPage() {
 
       <Article n={9} title="해지와 환불">
         <Ol>
-          <li>회원은 설정 &gt; 요금제에서 언제든 구독을 해지할 수 있습니다. 해지하면 다음 결제가 되지 않고, 이미 낸 기간이 끝날 때까지 쓴 뒤 무료 요금제로 바뀝니다. 체험 중 해지하면 바로 무료 요금제로 바뀝니다.</li>
+          <li>회원은 설정 &gt; 요금제에서 언제든 구독을 해지할 수 있습니다. 해지하면 다음 결제가 되지 않고, 이미 낸 기간이 끝날 때까지 쓴 뒤 무료 요금제로 바뀝니다.</li>
           <li>청약철회와 환불은 <Link href="/refund" className="font-semibold text-brand underline">환불 정책</Link>에 따릅니다.</li>
         </Ol>
       </Article>

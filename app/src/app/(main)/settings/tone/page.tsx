@@ -25,7 +25,7 @@ export default function TonePage() {
   const [newBan, setNewBan] = useState('');
   const [saving, setSaving] = useState(false);
   const tpls = useQuery('tone-templates', () => api.toneTemplates());
-  const canAuto = me?.subscription.plan === 'pro' || me?.subscription.plan === 'plus' || me?.subscription.status === 'trialing';
+  const canAuto = me?.subscription.plan === 'pro' || me?.subscription.plan === 'plus';
 
   useEffect(() => {
     if (store) setT(structuredClone(store.tone));

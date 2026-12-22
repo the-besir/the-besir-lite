@@ -1,4 +1,4 @@
-import { PLANS, TRIAL_DAYS, won } from '@lite/shared';
+import { PLANS, won } from '@lite/shared';
 import { Article, Fill, LegalPage, Ol, Table } from '@/components/legal';
 import { COMPANY, EFFECTIVE, SERVICE } from '@/lib/legal';
 
@@ -14,8 +14,8 @@ export default function RefundPage() {
       path="/refund"
       intro={<p>{SERVICE} 유료 요금제의 해지, 청약철회, 환불 기준입니다. 「전자상거래 등에서의 소비자보호에 관한 법률」 등 관련 법령이 이 정책보다 회원에게 유리하면 법령을 따릅니다.</p>}
     >
-      <Article n={1} title="무료 체험">
-        <p>처음 가입하면 {TRIAL_DAYS}일 동안 {PLANS.pro.name} 요금제를 무료로 씁니다. 체험에는 결제가 없고, 체험이 끝나도 자동으로 결제되지 않으므로 환불할 금액이 없습니다.</p>
+      <Article n={1} title="무료 요금제">
+        <p>무료 체험 기간은 없습니다. 가입하면 {PLANS.free.name} 요금제로 시작하며, {PLANS.free.name} 요금제는 결제가 없으므로 환불할 금액이 없습니다.</p>
       </Article>
 
       <Article n={2} title="구독 해지">

@@ -2,7 +2,8 @@
 
 import { PLAN_KEYS, PLANS, won, type PlanKey } from '@lite/shared';
 import { Badge, Button, Card, Meter, Segmented, Sheet, cn, useToast } from '@lite/ui';
-import { Check, CreditCard, Minus } from 'lucide-react';
+import { Check, ChevronRight, CreditCard, Minus } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { PageHeader } from '@/components/shell';
 import { api } from '@/lib/api';
@@ -31,16 +32,16 @@ export default function PlanPage() {
   const [busy, setBusy] = useState(false);
   const subQ = useQuery('subscription', () => api.subscription());
   const sub = subQ.data ?? me?.subscription;
-  const pays = useQuery('payments', () => api.payments());
 
   async function change(plan: PlanKey) {
     setBusy(true);
     try {
-      // 유료로 바꾸는데 등록된 카드가 없으면 먼저 토스 브랜드페이로 등록
-      if (plan !== 'free' && !sub?.card && brandpayEnabled() && me) {
+      // 유료로 바꾸는데 등록된 결제수단이 없으면 먼저 토스 브랜드페이로 등록
+      if (plan !== 'free' && !sub?.card) {
+        if (!brandpayEnabled() || !me) throw new Error('결제 준비 중이에요. 잠시 후 다시 시도해 주세요');
         await addPaymentMethod(me.id);
-        const fresh = await api.subscription();
-        if (!fresh.card) throw new Error('카드 등록이 끝나지 않았어요. 다시 시도해 주세요');
+        const fresh = await api.syncBrandpay();
+        if (!fresh.card) throw new Error('결제수단 등록이 끝나지 않았어요. 다시 시도해 주세요');
       }
       await api.changePlan(plan, cycle);
       invalidate('subscription');
@@ -57,28 +58,24 @@ export default function PlanPage() {
 
   if (!sub) return null;
   const cur = PLANS[sub.plan];
-  const daysLeft = sub.trialEndsAt ? Math.max(0, Math.ceil((+new Date(sub.trialEndsAt) - Date.now()) / 86_400_000)) : null;
   // 앱 스토어 정책: 앱 안에서는 결제하지 않고 웹으로 보낸다 (docs/PLAN.md 10장)
   const inApp = bridge?.isApp;
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title="요금제 · 결제" back="/settings" />
+      <PageHeader title="요금제" back="/settings" />
 
       <Card className="mb-6 p-5 lg:p-6">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[20px] font-extrabold">{cur.name}</span>
-          {sub.status === 'trialing' && <Badge tone="brand">무료 체험 {daysLeft}일 남음</Badge>}
           {sub.status === 'active' && <Badge tone="ok">이용 중</Badge>}
           {sub.status === 'past_due' && <Badge tone="bad">결제 실패</Badge>}
           {sub.cancelAtPeriodEnd && <Badge tone="warn">해지 예약</Badge>}
         </div>
         <p className="mt-1 text-sm text-ink-3">
-          {sub.status === 'trialing'
-            ? '체험이 끝나면 무료 요금제로 바뀌어요. 자동으로 결제되지 않아요.'
-            : sub.currentPeriodEnd
-              ? `다음 결제일 ${new Date(sub.currentPeriodEnd).toLocaleDateString('ko-KR')}`
-              : ''}
+          {sub.currentPeriodEnd && sub.plan !== 'free'
+            ? `${sub.cancelAtPeriodEnd ? '이용 종료일' : '다음 결제일'} ${new Date(sub.currentPeriodEnd).toLocaleDateString('ko-KR')}`
+            : '무료 체험 기간은 없어요. 유료 요금제는 결제한 날부터 바로 쓸 수 있어요.'}
         </p>
         <div className="mt-5 grid gap-4 sm:grid-cols-3">
           <Usage label="AI 답글" used={sub.usage.aiReplies} max={cur.aiReplies} />
@@ -87,7 +84,9 @@ export default function PlanPage() {
         </div>
         {sub.card && (
           <div className="mt-5 flex items-center gap-2 border-t border-line pt-4 text-sm text-ink-2">
-            <CreditCard className="size-4" /> {sub.card.brand} •••• {sub.card.last4}
+            <Link href="/settings/billing" className="flex items-center gap-2 hover:text-ink">
+              <CreditCard className="size-4" /> {sub.card.brand} •••• {sub.card.last4} <ChevronRight className="size-4 text-ink-3" />
+            </Link>
             {!inApp && (
               <button className="ml-auto text-[13px] font-semibold text-ink-3 hover:text-ink" onClick={async () => (sub.cancelAtPeriodEnd ? await api.resume() : await api.cancel(), invalidate('subscription'), refresh())}>
                 {sub.cancelAtPeriodEnd ? '해지 취소' : '구독 해지'}
@@ -111,7 +110,7 @@ export default function PlanPage() {
           <div className="scrollbar-none -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
             {PLAN_KEYS.map((k) => {
               const p = PLANS[k];
-              const isCur = k === sub.plan && sub.status !== 'trialing';
+              const isCur = k === sub.plan;
               const price = cycle === 'yearly' ? Math.round(p.yearly / 12) : p.monthly;
               return (
                 <Card key={k} className={cn('relative flex w-[78%] shrink-0 snap-center flex-col p-5 sm:w-[46%] lg:w-auto', p.highlight && 'ring-2 ring-brand')}>
@@ -142,22 +141,8 @@ export default function PlanPage() {
               );
             })}
           </div>
-          <p className="mt-3 text-xs text-ink-3">VAT 포함 · 약정 없음 · 언제든 해지할 수 있어요. 해지해도 다음 결제일까지 쓸 수 있어요.</p>
+          <p className="mt-3 text-xs text-ink-3">VAT 포함 · 약정 없음 · 무료 체험 기간 없음 · 언제든 해지할 수 있어요. 해지해도 다음 결제일까지 쓸 수 있어요.</p>
 
-          {!!pays.data?.length && (
-            <div className="mt-8">
-              <h2 className="mb-3 text-[17px] font-bold">결제 내역</h2>
-              <Card className="divide-y divide-line">
-                {pays.data.map((p) => (
-                  <div key={p.id} className="flex items-center gap-3 px-5 py-3.5 text-sm">
-                    <span className="flex-1">{new Date(p.paidAt).toLocaleDateString('ko-KR')} · {PLANS[p.plan].name}</span>
-                    <span className="font-semibold tabular">{won(p.amount)}</span>
-                    <Badge tone={p.status === 'paid' ? 'ok' : p.status === 'failed' ? 'bad' : 'neutral'}>{p.status === 'paid' ? '결제 완료' : p.status === 'failed' ? '실패' : '환불'}</Badge>
-                  </div>
-                ))}
-              </Card>
-            </div>
-          )}
         </>
       )}
 
@@ -168,7 +153,7 @@ export default function PlanPage() {
         title={confirm ? `${PLANS[confirm].name} 요금제로 바꿀까요?` : ''}
         footer={
           <Button block size="lg" loading={busy} onClick={() => change(confirm!)}>
-            {confirm === 'free' ? '바꾸기' : '토스페이로 결제하기'}
+            {confirm === 'free' ? '바꾸기' : sub.card ? `${sub.card.brand} •••• ${sub.card.last4}로 결제하기` : '결제수단 등록하고 결제하기'}
           </Button>
         }
       >

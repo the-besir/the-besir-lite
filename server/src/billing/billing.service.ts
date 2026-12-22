@@ -10,7 +10,7 @@ import { AuditService } from '../core/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { chargeAmount, isPlanKey, nextRetryAt, PLAN_RANK, prorate } from './limits';
-import { TossClient } from './toss.client';
+import { TossClient, type BrandpayMethod } from './toss.client';
 
 type Cycle = 'monthly' | 'yearly';
 const periodEnd = (from: Date, c: Cycle) => addMonths(from, c === 'yearly' ? 12 : 1);
@@ -29,37 +29,50 @@ export class BillingService {
     private readonly notes: NotificationsService,
   ) {}
 
-  /** 브랜드페이 결제수단 등록 확인. customerKey 는 앱이 Me.id 를 쓴다 */
+  /** 브랜드페이 결제수단 등록 확인 (redirectUrl 콜백). customerKey 는 앱이 Me.id 를 쓴다 */
   async authBrandpay(u: AuthUser, code: string, customerKey: string) {
     // 토스 안내: 주소에 온 customerKey 를 그대로 믿지 말고 로그인한 사람 것과 맞춰 본다
     if (customerKey !== u.id) throw new ForbiddenException('결제수단을 등록할 수 없어요. 다시 로그인해 주세요.');
     const r = await this.toss.authorize(customerKey, code).catch((e: Error) => {
       throw new BadRequestException(`결제수단을 확인하지 못했어요. ${e.message}`);
     });
-    if (!r.method) throw new BadRequestException('등록된 카드를 찾지 못했어요. 다시 등록해 주세요.');
-    await this.prisma.billingMethod.upsert({
-      where: { userId: u.id },
-      create: {
-        userId: u.id,
-        customerKey,
-        accessTokenEnc: encryptField(r.accessToken),
-        methodKeyEnc: encryptField(r.method.methodKey),
-        brand: r.method.brand,
-        last4: r.method.last4,
-      },
-      update: {
-        customerKey,
-        accessTokenEnc: encryptField(r.accessToken),
-        methodKeyEnc: encryptField(r.method.methodKey),
-        brand: r.method.brand,
-        last4: r.method.last4,
-      },
-    });
-    await this.audit.log({ actorId: u.id, action: 'billing.method', target: 'User', targetId: u.id, diff: { brand: r.method.brand, last4: r.method.last4 } });
-    // 결제 실패 상태였으면 새 카드로 바로 다시
-    const s = await this.account.sub(u.id);
-    if (s.status === 'past_due') await this.renewOne(s);
+    if (!r.method) throw new BadRequestException('등록된 결제수단을 찾지 못했어요. 다시 등록해 주세요.');
+    await this.saveMethod(u.id, customerKey, r.method, r.accessToken);
     return { ok: true, card: { brand: r.method.brand, last4: r.method.last4 } };
+  }
+
+  /**
+   * 브랜드페이에 지금 등록된 결제수단을 다시 읽어 맞춘다.
+   * 등록 창 · 결제 관리 창(수단 바꾸기 · 지우기 · 탈퇴)을 닫은 뒤 앱이 부르고, METHOD_UPDATED · CUSTOMER_STATUS_CHANGED 웹훅도 부른다.
+   */
+  async syncBrandpay(userId: string) {
+    if (!this.toss.enabled && !this.toss.fake) return this.account.subscriptionView(userId);
+    const m = await this.toss.methods(userId).catch((e: Error) => {
+      throw new BadRequestException(`결제수단을 확인하지 못했어요. ${e.message}`);
+    });
+    if (m) await this.saveMethod(userId, userId, m);
+    else {
+      const had = await this.prisma.billingMethod.deleteMany({ where: { userId } });
+      if (had.count) await this.audit.log({ actorId: userId, action: 'billing.method.remove', target: 'User', targetId: userId });
+    }
+    return this.account.subscriptionView(userId);
+  }
+
+  private async saveMethod(userId: string, customerKey: string, m: BrandpayMethod, accessToken?: string) {
+    const prev = await this.prisma.billingMethod.findUnique({ where: { userId } });
+    const data = {
+      customerKey,
+      methodKeyEnc: encryptField(m.methodKey),
+      brand: m.brand,
+      last4: m.last4,
+      ...(accessToken ? { accessTokenEnc: encryptField(accessToken) } : {}),
+    };
+    await this.prisma.billingMethod.upsert({ where: { userId }, create: { userId, ...data }, update: data });
+    if (decryptField(prev?.methodKeyEnc) !== m.methodKey)
+      await this.audit.log({ actorId: userId, action: 'billing.method', target: 'User', targetId: userId, diff: { brand: m.brand, last4: m.last4 } });
+    // 결제 실패 상태였으면 새 수단으로 바로 다시
+    const s = await this.account.sub(userId);
+    if (s.status === 'past_due') await this.renewOne(s);
   }
 
   /** 결제 한 번. 성공하면 Payment(paid), 실패하면 Payment(failed) 를 남기고 false */
@@ -172,7 +185,15 @@ export class BillingService {
   }
 
   /** 토스 웹훅: 본문을 믿지 않고 paymentKey 로 다시 조회해 맞춘다 */
-  async webhook(body: { eventType?: string; data?: { paymentKey?: string; orderId?: string } }) {
+  async webhook(body: { eventType?: string; data?: { paymentKey?: string; orderId?: string; customerKey?: string; status?: string } }) {
+    // 브랜드페이 METHOD_UPDATED · CUSTOMER_STATUS_CHANGED: { customerKey, methodKey?, status } → 토스에 다시 물어 결제수단을 맞춘다
+    const ck = body?.data?.customerKey;
+    if (ck && !body.data?.paymentKey) {
+      const bm = await this.prisma.billingMethod.findFirst({ where: { customerKey: ck } });
+      if (bm) await this.syncBrandpay(bm.userId).catch((e: Error) => this.logger.warn(`브랜드페이 웹훅 맞추기 실패: ${e.message}`));
+      await this.audit.log({ action: 'billing.webhook', target: 'User', targetId: bm?.userId ?? ck, diff: { eventType: body.eventType, status: body.data?.status } });
+      return { ok: true };
+    }
     const key = body?.data?.paymentKey;
     if (!key || !this.toss.enabled) return { ok: true };
     const r = await this.toss.getPayment(key).catch(() => null);

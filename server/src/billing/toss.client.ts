@@ -51,25 +51,34 @@ export class TossClient {
     });
   }
 
-  /** 결제수단 등록 확인: 브랜드페이 인가 코드 → 고객 토큰 → 등록된 카드 */
+  /** 결제수단 등록 확인: 브랜드페이 인가 코드(5분 유효) → 고객 accessToken + 지금 쓰는 결제수단 */
   async authorize(customerKey: string, code: string): Promise<{ accessToken: string; method: BrandpayMethod | null }> {
-    if (this.fake) return { accessToken: 'dev', method: { methodKey: `dev-${customerKey}`, brand: '테스트카드', last4: '4242' } };
+    if (this.fake) return { accessToken: 'dev', method: await this.methods(customerKey) };
     const tk = await this.call<{ accessToken: string }>('/v1/brandpay/authorizations/access-token', {
       body: { grantType: 'AuthorizationCode', customerKey, code },
     });
-    // 결제수단 목록: GET /v1/brandpay/payments/methods/{customerKey} (Basic) → { selectedMethodId, cards: [{ methodKey, status, ... }] }
-    //  카드 이름 · 번호 칸 이름은 문서에 없어 여러 이름을 받아 둔다 (계약 뒤 실제 응답으로 확인)
-    type Card = { id?: string; methodId?: string; methodKey: string; status?: string; cardName?: string; issuerName?: string; cardNumber?: string; maskedCardNumber?: string };
-    const m = await this.call<{ selectedMethodId?: string | null; cards?: Card[] }>(`/v1/brandpay/payments/methods/${encodeURIComponent(customerKey)}`).catch(
-      () => ({ selectedMethodId: null, cards: [] as Card[] }),
+    return { accessToken: tk.accessToken, method: await this.methods(customerKey) };
+  }
+
+  /**
+   * 고객이 지금 쓰는 결제수단 하나. GET /v1/brandpay/payments/methods/{customerKey} (Basic)
+   *  → { selectedMethodId, cards: BrandPayCard[], accounts: BrandPayBankAccount[] } (ENABLED 만 온다)
+   * 고른 수단(selectedMethodId = 가장 최근 등록 · 사용) → 카드 → 계좌 순. 없으면 null (모두 지웠거나 브랜드페이 탈퇴)
+   */
+  async methods(customerKey: string): Promise<BrandpayMethod | null> {
+    if (this.fake) return { methodKey: `dev-${customerKey}`, brand: '테스트카드', last4: '4242' };
+    type Card = { id: string; methodKey: string; status?: string; alias?: string | null; cardName?: string; cardNumber?: string };
+    type Account = { id: string; methodKey: string; status?: string; alias?: string | null; accountName?: string; accountNumber?: string };
+    const r = await this.call<{ selectedMethodId?: string | null; cards?: Card[]; accounts?: Account[] }>(
+      `/v1/brandpay/payments/methods/${encodeURIComponent(customerKey)}`,
     );
-    const live = (m.cards ?? []).filter((x) => !x.status || x.status === 'ENABLED');
-    const picked = live.find((x) => m.selectedMethodId && (x.id === m.selectedMethodId || x.methodId === m.selectedMethodId)) ?? live[0];
-    const c = picked;
-    return {
-      accessToken: tk.accessToken,
-      method: c ? { methodKey: c.methodKey, brand: c.cardName ?? c.issuerName ?? '카드', last4: (c.cardNumber ?? c.maskedCardNumber ?? '').replace(/\D/g, '').slice(-4) || '****' } : null,
-    };
+    const on = <T extends { status?: string }>(L: T[] | undefined) => (L ?? []).filter((x) => !x.status || x.status === 'ENABLED');
+    const cards = on(r.cards).map((c) => ({ id: c.id, methodKey: c.methodKey, brand: c.cardName || c.alias || '카드', num: c.cardNumber }));
+    const accts = on(r.accounts).map((a) => ({ id: a.id, methodKey: a.methodKey, brand: a.accountName || a.alias || '계좌', num: a.accountNumber }));
+    const all = [...cards, ...accts];
+    const m = all.find((x) => r.selectedMethodId && x.id === r.selectedMethodId) ?? all[0];
+    if (!m) return null;
+    return { methodKey: m.methodKey, brand: m.brand, last4: (m.num ?? '').replace(/\D/g, '').slice(-4) || '****' };
   }
 
   /**

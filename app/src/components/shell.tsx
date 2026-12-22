@@ -5,7 +5,7 @@
  */
 import { PLANS, type Store } from '@lite/shared';
 import { Avatar, Badge, Button, Sheet, cn } from '@lite/ui';
-import { BarChart3, Bell, Check, ChevronDown, Home, LogOut, MessageCircle, MessageSquareText, Plus, Settings, Sparkles, Store as StoreIcon, SquarePen } from 'lucide-react';
+import { BarChart3, Bell, Check, ChevronDown, ChevronRight, Home, LogOut, MessageCircle, MessageSquareText, Plus, Settings, Sparkles, Store as StoreIcon, SquarePen } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
@@ -65,7 +65,12 @@ function Sidebar({ onStore }: { onStore: () => void }) {
       <div className="px-3">
         <StoreButton store={store} onClick={onStore} className="w-full" />
       </div>
-      <nav className="mt-4 flex flex-col gap-0.5 px-3">
+      <div className="px-3 pt-4">
+        <Button block onClick={() => router.push('/posts/new')}>
+          <Sparkles className="size-4" /> AI 게시글 만들기
+        </Button>
+      </div>
+      <nav className="mt-3 flex flex-col gap-0.5 px-3">
         {NAV.map((n) => {
           const on = active(n.href);
           return (
@@ -84,11 +89,6 @@ function Sidebar({ onStore }: { onStore: () => void }) {
           );
         })}
       </nav>
-      <div className="px-3 pt-4">
-        <Button block onClick={() => router.push('/posts/new')}>
-          <Sparkles className="size-4" /> AI 게시글 만들기
-        </Button>
-      </div>
       <div className="mt-auto p-3">
         <PlanCard />
         <div className="mt-3 flex items-center gap-2.5 rounded-xl px-2 py-2">
@@ -124,14 +124,16 @@ export function PlanCard({ className }: { className?: string }) {
   const sub = me?.subscription;
   if (!sub) return null;
   const plan = PLANS[sub.plan];
-  const daysLeft = sub.trialEndsAt ? Math.max(0, Math.ceil((+new Date(sub.trialEndsAt) - Date.now()) / 86_400_000)) : null;
   return (
     <Link href="/settings/plan" className={cn('block rounded-2xl bg-muted p-3.5 transition hover:bg-hover', className)}>
       <div className="flex items-center justify-between">
-        <span className="text-[13px] font-bold">{plan.name}</span>
-        {sub.status === 'trialing' ? <Badge tone="brand">체험 {daysLeft}일 남음</Badge> : sub.status === 'past_due' ? <Badge tone="bad">결제 실패</Badge> : <Badge tone="ok">이용 중</Badge>}
+        <span className="text-[13px] font-bold">{plan.name} 요금제</span>
+        {sub.status === 'past_due' ? <Badge tone="bad">결제 실패</Badge> : sub.plan !== 'free' ? <Badge tone="ok">이용 중</Badge> : null}
       </div>
-      <p className="mt-1 text-xs text-ink-3">{sub.status === 'trialing' ? '체험이 끝나면 무료로 바뀌어요. 자동 결제 없음' : plan.tagline}</p>
+      <p className="mt-1 text-xs text-ink-3">{plan.tagline}</p>
+      <p className="mt-2 flex items-center gap-0.5 text-[12px] font-bold text-brand-ink">
+        {sub.plan === 'free' ? '요금제 보고 올리기' : '요금제 보기'} <ChevronRight className="size-3.5" />
+      </p>
     </Link>
   );
 }

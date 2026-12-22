@@ -33,6 +33,13 @@ export class BillingController {
     return this.svc.authBrandpay(u, d.code, d.customerKey);
   }
 
+  /** 등록 · 결제 관리 창을 닫은 뒤: 브랜드페이에 등록된 결제수단을 다시 읽는다 */
+  @Post('billing/brandpay/sync')
+  @HttpCode(200)
+  sync(@CurrentUser() u: AuthUser) {
+    return this.svc.syncBrandpay(u.id);
+  }
+
   @Post('subscription')
   @HttpCode(200)
   subscribe(@CurrentUser() u: AuthUser, @Body() d: SubscribeDto) {

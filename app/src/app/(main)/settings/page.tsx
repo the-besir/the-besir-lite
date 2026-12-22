@@ -2,7 +2,8 @@
 
 import { CHANNELS, PLANS } from '@lite/shared';
 import { Avatar, Badge, Card } from '@lite/ui';
-import { Bell, CreditCard, FileText, Headphones, Link2, LogOut, MessageSquareQuote, ReceiptText, Shield, Store, UserX } from 'lucide-react';
+import { Bell, CreditCard, Wallet, FileText, Headphones, Link2, LogOut, MessageSquareQuote, ReceiptText, Shield, Store, UserX } from 'lucide-react';
+import Link from 'next/link';
 import { ConsentRows } from '@/components/consent-rows';
 import { SettingsGroup, SettingsRow } from '@/components/settings-ui';
 import { PageHeader } from '@/components/shell';
@@ -26,7 +27,11 @@ export default function SettingsPage() {
             <p className="text-[17px] font-bold">{me?.name}</p>
             <p className="truncate text-[13px] text-ink-3">{me?.email}</p>
           </div>
-          {sub && <Badge tone="brand">{PLANS[sub.plan].name}</Badge>}
+          {sub && (
+            <Link href="/settings/plan">
+              <Badge tone="brand">{PLANS[sub.plan].name} · 요금제 보기</Badge>
+            </Link>
+          )}
         </Card>
 
         <SettingsGroup title={store?.name}>
@@ -36,7 +41,8 @@ export default function SettingsPage() {
         </SettingsGroup>
 
         <SettingsGroup title="계정">
-          <SettingsRow href="/settings/plan" icon={<CreditCard className="size-[18px]" />} title="요금제 · 결제" detail={sub ? (sub.status === 'trialing' ? `${PLANS[sub.plan].name} 체험 중` : PLANS[sub.plan].name) : ''} />
+          <SettingsRow href="/settings/plan" icon={<CreditCard className="size-[18px]" />} title="요금제" detail={sub ? PLANS[sub.plan].name : ''} />
+          <SettingsRow href="/settings/billing" icon={<Wallet className="size-[18px]" />} title="결제수단 · 결제 내역" detail={sub?.card ? `${sub.card.brand} •••• ${sub.card.last4}` : '토스페이먼츠 브랜드페이'} />
           <SettingsRow href="/settings/notifications" icon={<Bell className="size-[18px]" />} title="알림" detail="불만 리뷰 · 주간 리포트" />
         </SettingsGroup>
 

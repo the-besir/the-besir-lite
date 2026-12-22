@@ -57,9 +57,6 @@ export const PLANS: Record<PlanKey, PlanMeta> = {
 
 export const PLAN_KEYS: PlanKey[] = ['free', 'basic', 'pro', 'plus'];
 
-export const TRIAL_DAYS = 14;
-export const TRIAL_PLAN: PlanKey = 'pro';
-
 export function won(n: number): string {
   return n.toLocaleString('ko-KR') + '원';
 }

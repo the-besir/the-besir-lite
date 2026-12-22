@@ -1,6 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { TRIAL_DAYS, TRIAL_PLAN } from '@lite/shared';
 import type { Prisma, Role, User } from '@prisma/client';
 import { devAuth } from '../common/env';
 import { AccountService } from '../core/account.service';
@@ -28,7 +27,7 @@ export class AuthService {
     return this.jwt.sign(p);
   }
 
-  /** 새 사장님: 프로 14일 체험 (카드 없이, 끝나면 무료) */
+  /** 새 사장님: 무료 요금제로 시작 */
   private async createOwner(
     d: { name: string; email: string | null; role?: Role } & Partial<
       Pick<User, 'avatarUrl' | 'phone' | 'gender' | 'ageRange' | 'kakaoId' | 'naverId' | 'appleId' | 'googleId'>
@@ -38,16 +37,8 @@ export class AuthService {
       data: {
         ...d,
         role: d.role ?? 'OWNER',
-        subscription: {
-          create:
-            (d.role ?? 'OWNER') === 'OWNER'
-              ? {
-                  plan: TRIAL_PLAN,
-                  status: 'trialing',
-                  trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 86_400_000),
-                }
-              : { plan: 'free', status: 'free' },
-        },
+        // 무료 체험 없음: 모두 무료 요금제로 시작하고, 유료는 결제한 날부터
+        subscription: { create: { plan: 'free', status: 'free' } },
       },
     });
   }

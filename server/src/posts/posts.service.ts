@@ -50,9 +50,10 @@ export function mediaRows(L: MediaIn[] = []) {
   return out;
 }
 
+/** 고른 채널이 다 올라가야 '게시됨'. 연결이 안 돼 건너뛴 채널(skipped)도 못 올린 것으로 본다 (다시 올리기 대상) */
 export function aggregateStatus(targets: { status: string }[]): PostStatus {
   const done = targets.filter((t) => t.status === 'done').length;
-  if (done && done === targets.filter((t) => t.status !== 'skipped').length) return 'done';
+  if (done && done === targets.length) return 'done';
   if (done) return 'partial';
   return 'failed';
 }

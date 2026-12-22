@@ -34,7 +34,7 @@ export default function HomePage() {
   const { me } = useApp();
   if (!me) return null;
   // 처음 시작 튜토리얼을 마치기 전에는 안내만
-  if (!me.setup.done) return <SetupGuide setup={me.setup} />;
+  if (me.setup && !me.setup.done) return <SetupGuide setup={me.setup} />;
   return <Dashboard />;
 }
 

@@ -37,7 +37,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!m) return;
     const under = (list: string[]) => list.some((p) => path === p || path.startsWith(p + '/'));
     if (!m.profileComplete) router.replace('/signup');
-    else if (!m.setup.done) {
+    else if (m.setup && !m.setup.done) {
       if (path !== '/' && path !== '/settings' && !under(SETUP_OK)) router.replace('/');
     } else if (m.role !== 'OPERATOR' && !isPaidPlan(m.subscription?.plan)) {
       if (path !== '/settings' && !under(UNPAID_OK)) router.replace('/settings/plan');

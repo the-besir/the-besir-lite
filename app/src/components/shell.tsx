@@ -28,7 +28,7 @@ const NAV: NavItem[] = [
 /** 처음 시작 튜토리얼 중에는 홈 · 설정만 보인다 */
 function useNav() {
   const { me } = useApp();
-  const setup = !me || me.setup.done;
+  const setup = !me?.setup || me.setup.done;
   return setup ? NAV : NAV.filter((n) => n.href === '/' || n.href === '/settings');
 }
 
@@ -75,7 +75,7 @@ function Sidebar({ onStore }: { onStore: () => void }) {
       <div className="px-3">
         <StoreButton store={store} onClick={onStore} className="w-full" />
       </div>
-      {(!me || me.setup.done) && (
+      {(!me?.setup || me.setup.done) && (
         <div className="px-3 pt-4">
           <Button block onClick={() => router.push('/posts/new')}>
             <Sparkles className="size-4" /> AI 게시글 만들기

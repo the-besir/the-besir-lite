@@ -401,6 +401,8 @@ export interface JobRow {
   state: JobState;
   attempts: number;
   error: string | null;
+  /** 실패가 아닌 알림 (예: '리뷰가 없습니다') */
+  note: string | null;
   screenshot: string | null;
   createdAt: string;
   finishedAt: string | null;

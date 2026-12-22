@@ -256,6 +256,7 @@ export class AdminService {
       state: j.state === 'canceled' ? 'failed' : j.state,
       attempts: j.attempts,
       error: j.error,
+      note: jobNote(j.result),
       screenshot: j.screenshot,
       createdAt: j.createdAt.toISOString(),
       finishedAt: j.finishedAt?.toISOString() ?? null,
@@ -311,4 +312,13 @@ export class AdminService {
     });
     return L.map(paymentView);
   }
+}
+
+/** 끝난 작업 결과 → 사람이 볼 한 줄 (실패 아님). 리뷰가 하나도 없는 매장은 '리뷰가 없습니다' */
+function jobNote(result: Prisma.JsonValue | null): string | null {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return null;
+  const r = result as Record<string, unknown>;
+  if (typeof r.note === 'string') return r.note;
+  if (r.empty === true || (r.visitorReviews === 0 && r.blogReviews === 0)) return '리뷰가 없습니다';
+  return null;
 }

@@ -77,7 +77,15 @@ function Jobs() {
             { label: '매장', cell: (j) => j.storeName ?? '-' },
             { label: '맥미니', cell: (j) => <span className="text-ink-2">{j.workerName ?? '-'}</span> },
             { label: '상태', cell: (j) => <Badge tone={JOB_STATE[j.state].tone}>{JOB_STATE[j.state].label}</Badge> },
-            { label: '오류', cell: (j) => <span className="line-clamp-2 max-w-72 text-xs text-bad">{j.error}</span> },
+            {
+              label: '메모',
+              cell: (j) =>
+                j.error ? (
+                  <span className="line-clamp-2 max-w-72 text-xs text-bad">{j.error}</span>
+                ) : (
+                  <span className="text-xs text-ink-3">{j.note}</span>
+                ),
+            },
             { label: '', align: 'right', cell: (j) => <Actions j={j} onShot={setShot} onRetry={retry} /> },
           ]}
           mobile={(j) => (
@@ -89,7 +97,11 @@ function Jobs() {
               <div className="mt-0.5 text-xs text-ink-3">
                 {j.storeName ?? '-'} · {j.workerName ?? '대기'} · {ago(j.createdAt)}
               </div>
-              {j.error && <div className="mt-1.5 text-xs text-bad">{j.error}</div>}
+              {j.error ? (
+                <div className="mt-1.5 text-xs text-bad">{j.error}</div>
+              ) : (
+                j.note && <div className="mt-1.5 text-xs text-ink-3">{j.note}</div>
+              )}
               {j.state === 'failed' && (
                 <div className="mt-2 flex gap-1">
                   <Actions j={j} onShot={setShot} onRetry={retry} />

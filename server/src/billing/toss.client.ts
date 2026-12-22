@@ -57,7 +57,9 @@ export class TossClient {
     const tk = await this.call<{ accessToken: string }>('/v1/brandpay/authorizations/access-token', {
       body: { grantType: 'AuthorizationCode', customerKey, code },
     });
-    return { accessToken: tk.accessToken, method: await this.methods(customerKey) };
+    // 막 가입한 고객은 결제수단 조회가 실패할 수 있다 (아직 카드를 안 넣음) → 결제수단 없음으로
+    const method = await this.methods(customerKey).catch(() => null);
+    return { accessToken: tk.accessToken, method };
   }
 
   /**

@@ -36,7 +36,9 @@ export class BillingService {
     const r = await this.toss.authorize(customerKey, code).catch((e: Error) => {
       throw new BadRequestException(`결제수단을 확인하지 못했어요. ${e.message}`);
     });
-    if (!r.method) throw new BadRequestException('등록된 결제수단을 찾지 못했어요. 다시 등록해 주세요.');
+    // 토스는 약관 동의 직후(카드를 넣기 전)에도 이 주소를 부른다. 그때는 아직 결제수단이 없으니 통과시키고,
+    // 등록 창이 끝난 뒤 앱이 부르는 sync 가 결제수단을 저장한다
+    if (!r.method) return { ok: true, card: null };
     await this.saveMethod(u.id, customerKey, r.method, r.accessToken);
     return { ok: true, card: { brand: r.method.brand, last4: r.method.last4 } };
   }

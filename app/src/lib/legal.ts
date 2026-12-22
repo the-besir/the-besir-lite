@@ -8,21 +8,21 @@ export const EFFECTIVE = '2026년 12월 21일';
 
 export const COMPANY: Record<'name' | 'ceo' | 'bizNo' | 'mailOrderNo' | 'address' | 'phone' | 'email' | 'privacyOfficer' | 'privacyEmail', string | null> = {
   /** 상호 */
-  name: null,
+  name: '스펙트럼(spectrum)',
   /** 대표자 */
   ceo: null,
   /** 사업자등록번호 */
-  bizNo: null,
+  bizNo: '244-20-02381',
   /** 통신판매업 신고번호 */
-  mailOrderNo: null,
+  mailOrderNo: '2026-다산-0719',
   address: null,
   /** 고객센터 전화 */
   phone: null,
   /** 고객센터 이메일 */
-  email: null,
+  email: 'spectrum.mesh@gmail.com',
   /** 개인정보 보호책임자 (이름 · 직책) */
   privacyOfficer: null,
-  privacyEmail: null,
+  privacyEmail: 'spectrum.mesh@gmail.com',
 };
 
 export const SERVICE = '더비서 라이트';

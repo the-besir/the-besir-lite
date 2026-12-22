@@ -4,7 +4,9 @@ import { PLAN_KEYS, PLANS, won, type PlanKey } from '@lite/shared';
 import { Badge, Button, Card, Meter, Segmented, Sheet, cn, useToast } from '@lite/ui';
 import { Check, ChevronRight, CreditCard, Minus } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { PlanArt } from '@/components/plan-art';
 import { PageHeader } from '@/components/shell';
 import { api } from '@/lib/api';
 import { addPaymentMethod, brandpayEnabled } from '@/lib/brandpay';
@@ -27,6 +29,7 @@ export default function PlanPage() {
   const { me, refresh } = useApp();
   const toast = useToast();
   const bridge = useBridge();
+  const router = useRouter();
   const [cycle, setCycle] = useState<'monthly' | 'yearly'>('monthly');
   const [confirm, setConfirm] = useState<PlanKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -115,6 +118,7 @@ export default function PlanPage() {
               return (
                 <Card key={k} className={cn('relative flex w-[78%] shrink-0 snap-center flex-col p-5 sm:w-[46%] lg:w-auto', p.highlight && 'ring-2 ring-brand')}>
                   {p.highlight && <span className="absolute -top-3 left-5 rounded-full bg-brand px-2.5 py-1 text-xs font-bold text-white">가장 많이 써요</span>}
+                  <PlanArt plan={k} className="mb-4 h-24 w-full" />
                   <p className="text-[15px] font-bold">{p.name}</p>
                   <p className="mt-0.5 text-xs text-ink-3">{p.tagline}</p>
                   <p className="mt-4">
@@ -134,7 +138,7 @@ export default function PlanPage() {
                       );
                     })}
                   </ul>
-                  <Button className="mt-5" block variant={isCur ? 'secondary' : p.highlight ? 'primary' : 'outline'} disabled={isCur} onClick={() => setConfirm(k)}>
+                  <Button className="mt-5" block variant={isCur ? 'secondary' : p.highlight ? 'primary' : 'outline'} disabled={isCur} onClick={() => (k === 'free' ? setConfirm(k) : router.push(`/settings/plan/checkout?plan=${k}&cycle=${cycle}`))}>
                     {isCur ? '지금 요금제' : k === 'free' ? '무료로 바꾸기' : '시작하기'}
                   </Button>
                 </Card>

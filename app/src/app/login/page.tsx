@@ -4,6 +4,7 @@ import { Button, Input, BrandLogo } from '@lite/ui';
 import { MessageSquareHeart, Sparkles, Wand2 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
+import { CompanyFooter } from '@/components/legal';
 import { Logo } from '@/components/logo';
 
 const ERR: Record<string, string> = {
@@ -144,6 +145,7 @@ function Login() {
           <br />
           <a href="/refund" className="underline">환불 정책</a> · <a href="/third-party" className="underline">개인정보 제3자 제공</a>
         </p>
+        <CompanyFooter className="border-t border-line pt-4 pb-6 text-[11px] leading-relaxed text-ink-3" />
       </div>
     </div>
   );

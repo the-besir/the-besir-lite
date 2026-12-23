@@ -39,7 +39,13 @@ const ago = (d: number, h = 0) => new Date(Date.now() - d * 86_400_000 - h * 3_6
 /** 심사 계정 매장에 시험 데이터를 채운다. 이미 리뷰 · 댓글이 있으면 그대로 둔다 */
 export async function fillReviewDemo(prisma: PrismaService, storeId: string) {
   if (await prisma.inboxItem.count({ where: { storeId } })) return false;
-  await prisma.store.update({ where: { id: storeId }, data: { name: '심사용 매장 (한식당)' } }).catch(() => undefined);
+  // 자동 답글은 끈다 (켜 두면 10분마다 좋은 리뷰가 다 '답글 완료'로 바뀌어 심사관이 볼 게 줄어든다)
+  const st = await prisma.store.findUnique({ where: { id: storeId }, select: { tone: true } });
+  const tone = (st?.tone ?? {}) as Record<string, unknown>;
+  await prisma.store.update({
+    where: { id: storeId },
+    data: { name: '심사용 매장 (한식당)', tone: J({ ...tone, autoReply: { ...((tone.autoReply as object) ?? {}), enabled: false } }) },
+  });
 
   for (const [channel, account] of [
     ['naver', '심사용 플레이스'],

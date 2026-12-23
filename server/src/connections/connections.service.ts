@@ -25,7 +25,7 @@ const IG_SCOPES = [
   'instagram_business_manage_comments',
   'instagram_business_manage_insights',
 ];
-const TH_SCOPES = ['threads_basic', 'threads_content_publish', 'threads_read_replies', 'threads_manage_replies', 'threads_manage_insights'];
+const TH_SCOPES = ['threads_basic', 'threads_content_publish', 'threads_read_replies', 'threads_manage_replies'];
 
 interface OauthState {
   typ: 'oauth';

@@ -3,7 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { IsString, MaxLength } from 'class-validator';
 import { env } from '../common/env';
-import { AccountService } from '../core/account.service';
+import { AccountService, META_REVIEW_DOMAIN } from '../core/account.service';
 import { AuditService } from '../core/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { J } from '../prisma/json';
@@ -31,6 +31,13 @@ export const TOSS_REVIEW_ID = 'toss-review';
 
 /** 앱스토어 · 플레이 심사 메모에 적은 아이디. 서버의 REVIEW_LOGIN_ID 가 달라도 이 아이디로 같은 심사 계정에 들어온다 */
 export const APP_REVIEW_ID = 'thebesir-review';
+
+/**
+ * Meta 앱 검수 심사자 아이디. 비밀번호는 REVIEW_LOGIN_PASSWORD 와 같다. 결제 없이 구독 중이고 시험 데이터는 넣지 않는다.
+ * 심사관이 자기 인스타 · 스레드를 실제로 연결해 댓글 · 답글 · 게시를 확인해야 해서 시험 계정과 나눴다.
+ */
+export const META_REVIEW_ID = 'meta-review';
+export const metaReviewEmail = `${META_REVIEW_ID}${META_REVIEW_DOMAIN}`;
 
 /** 앱(아이폰 · 안드로이드) 안에서 연 화면인지. 앱은 User-Agent 끝에 "TheBesirLite/1.0.0 iOS|Android" 를 붙인다 */
 export const inNativeApp = (ua: string | undefined) => /TheBesirLite\/[\d.]+ (iOS|Android)/.test(ua ?? '');
@@ -79,11 +86,13 @@ export class ReviewLoginController {
     // 심사 메모의 아이디(thebesir-review)는 서버 아이디와 같은 계정으로
     const input = raw === APP_REVIEW_ID ? id.toLowerCase() : raw;
     const toss = input === TOSS_REVIEW_ID;
-    const ok = (toss || sameSecret(input, id.toLowerCase())) && sameSecret(d.password, pw);
+    const meta = input === META_REVIEW_ID;
+    const ok = (toss || meta || sameSecret(input, id.toLowerCase())) && sameSecret(d.password, pw);
     if (!ok) {
       this.logger.warn('심사용 로그인 실패');
       throw new UnauthorizedException('아이디 또는 비밀번호가 맞지 않아요.');
     }
+    if (meta) return this.metaReviewer();
     const acct = reviewAccount(input, id, clientUa || ua);
     const email = reviewEmail(acct.key);
     let u = await this.prisma.user.findFirst({ where: { email, deletedAt: null } });
@@ -109,6 +118,30 @@ export class ReviewLoginController {
       const store = await this.prisma.store.findFirst({ where: { ownerId: u.id, deletedAt: null }, orderBy: { createdAt: 'asc' } });
       if (store) await fillReviewDemo(this.prisma, store.id).catch((e: Error) => this.logger.warn(`심사 시험 데이터 실패: ${e.message}`));
     }
+    return this.signIn(u);
+  }
+
+  /** Meta 심사자: 빈 매장 하나와 구독만 만든다. 자동 답글은 꺼서 심사관이 손으로 답글을 달아 볼 수 있게 한다 */
+  private async metaReviewer() {
+    let u = await this.prisma.user.findFirst({ where: { email: metaReviewEmail, deletedAt: null } });
+    if (!u) {
+      u = await this.prisma.user.create({
+        data: {
+          role: 'OWNER',
+          name: 'Meta Reviewer',
+          email: metaReviewEmail,
+          phone: '01000000000',
+          gender: 'M',
+          ageRange: '30-39',
+          stores: { create: { name: 'Meta Review Store', industry: 'etc', address: '서울특별시', tone: J({ ...DEFAULT_TONE, autoReply: { ...DEFAULT_TONE.autoReply, enabled: false } }) } },
+        },
+      });
+    }
+    await this.prisma.subscription.upsert({ where: { userId: u.id }, create: { userId: u.id, ...REVIEW_SUB() }, update: REVIEW_SUB() });
+    return this.signIn(u);
+  }
+
+  private async signIn(u: { id: string; role: JwtPayload['role'] }) {
     await this.audit.log({ actorId: u.id, action: 'auth.review-login', target: 'User', targetId: u.id });
     const p: JwtPayload = { sub: u.id, role: u.role };
     return { token: this.jwt.sign(p), me: await this.account.me(u.id) };

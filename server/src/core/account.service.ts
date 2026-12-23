@@ -49,7 +49,7 @@ export class AccountService {
 
   /** 처음 시작 튜토리얼 상태. 운영자 · 심사 계정은 건너뛴다 */
   async setup(u: { id: string; role: string; email: string | null }): Promise<SetupState> {
-    if (u.role !== 'OWNER' || isReviewEmail(u.email)) return { card: true, naver: 'connected', ig: 'connected', th: 'connected', done: true };
+    if (u.role !== 'OWNER' || isReviewEmail(u.email) || isMetaReviewEmail(u.email)) return { card: true, naver: 'connected', ig: 'connected', th: 'connected', done: true };
     const [card, conns] = await Promise.all([
       this.hasCard(u.id),
       this.prisma.connection.findMany({ where: { store: { ownerId: u.id, deletedAt: null }, channel: { in: ['naver', 'ig', 'th'] } }, select: { channel: true, status: true } }),
@@ -143,6 +143,13 @@ export class AccountService {
 }
 
 /** 심사용 아이디 로그인 계정 (review-login.ts 의 reviewEmail) */
+/**
+ * Meta 앱 검수 심사자 계정의 이메일 도메인 (auth/review-login.ts). 시험 계정(@review.the-besir.com)과 달리
+ * 인스타 · 스레드를 실제로 연결하고 답글 · 게시물도 바깥에 나간다. 처음 시작 튜토리얼만 건너뛴다.
+ */
+export const META_REVIEW_DOMAIN = '@meta-review.the-besir.com';
+export const isMetaReviewEmail = (email: string | null | undefined) => !!email?.toLowerCase().endsWith(META_REVIEW_DOMAIN);
+
 export const isReviewEmail = (email: string | null | undefined) => !!email?.toLowerCase().endsWith('@review.the-besir.com');
 
 /**

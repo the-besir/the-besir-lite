@@ -1,3 +1,4 @@
+import { isReviewEmail } from '../core/account.service';
 import { BadRequestException, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type { Connection } from '@prisma/client';
 import { channelsUpTo, type ChannelKey } from '@lite/shared';
@@ -122,6 +123,9 @@ export class LiteRoutines implements OnModuleInit {
       throw new BadRequestException(`방금 가져왔어요. ${sec}초 뒤에 다시 눌러 주세요.`);
     }
     this.lastNow.set(k, Date.now());
+    // 심사 계정 매장은 시험 데이터라 바깥에서 가져오지 않는다
+    const owner = await this.prisma.store.findUnique({ where: { id: storeId }, select: { owner: { select: { email: true } } } });
+    if (isReviewEmail(owner?.owner?.email)) return { connections: 0, comments: 0, queued: 0, errors: [] as string[] };
     const phase = channelsUpTo(litePhase()).map((c) => c.key as string);
     const L = await this.prisma.connection.findMany({
       where: { storeId, status: 'connected', channel: { in: phase.filter((c) => (kind === 'comment') === (c === 'ig' || c === 'th')) } },

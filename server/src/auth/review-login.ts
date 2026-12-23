@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { J } from '../prisma/json';
 import { DEFAULT_TONE } from '../views/views';
 import { Public } from './auth.decorators';
+import { fillReviewDemo } from './review-demo';
 import type { JwtPayload } from './auth.types';
 
 class ReviewLoginDto {
@@ -27,6 +28,9 @@ export const reviewEmail = (id: string) => `${id.toLowerCase()}@review.the-besir
 
 /** 토스페이먼츠 심사용 아이디. 비밀번호는 REVIEW_LOGIN_PASSWORD 와 같고, 결제 전 상태로 둬서 주문 · 결제창까지 가 볼 수 있게 한다 */
 export const TOSS_REVIEW_ID = 'toss-review';
+
+/** 앱스토어 · 플레이 심사 메모에 적은 아이디. 서버의 REVIEW_LOGIN_ID 가 달라도 이 아이디로 같은 심사 계정에 들어온다 */
+export const APP_REVIEW_ID = 'thebesir-review';
 
 /** 앱(아이폰 · 안드로이드) 안에서 연 화면인지. 앱은 User-Agent 끝에 "TheBesirLite/1.0.0 iOS|Android" 를 붙인다 */
 export const inNativeApp = (ua: string | undefined) => /TheBesirLite\/[\d.]+ (iOS|Android)/.test(ua ?? '');
@@ -71,7 +75,9 @@ export class ReviewLoginController {
     const id = env('REVIEW_LOGIN_ID');
     const pw = env('REVIEW_LOGIN_PASSWORD');
     if (!id || !pw) throw new ForbiddenException('아이디 로그인이 꺼져 있어요.');
-    const input = d.id.trim().toLowerCase();
+    const raw = d.id.trim().toLowerCase();
+    // 심사 메모의 아이디(thebesir-review)는 서버 아이디와 같은 계정으로
+    const input = raw === APP_REVIEW_ID ? id.toLowerCase() : raw;
     const toss = input === TOSS_REVIEW_ID;
     const ok = (toss || sameSecret(input, id.toLowerCase())) && sameSecret(d.password, pw);
     if (!ok) {
@@ -98,6 +104,11 @@ export class ReviewLoginController {
     }
     // 이미 있던 심사 계정도 늘 구독 중으로 (결제 전 상태로 남아 기능이 막히지 않게)
     if (acct.paid) await this.prisma.subscription.upsert({ where: { userId: u.id }, create: { userId: u.id, ...REVIEW_SUB() }, update: REVIEW_SUB() });
+    // 앱 심사 계정은 빈 매장이면 심사관이 볼 게 없다: 시험 리뷰 · 댓글 · 게시물을 채운다 (토스 심사 계정은 결제 전 상태 그대로)
+    if (acct.paid) {
+      const store = await this.prisma.store.findFirst({ where: { ownerId: u.id, deletedAt: null }, orderBy: { createdAt: 'asc' } });
+      if (store) await fillReviewDemo(this.prisma, store.id).catch((e: Error) => this.logger.warn(`심사 시험 데이터 실패: ${e.message}`));
+    }
     await this.audit.log({ actorId: u.id, action: 'auth.review-login', target: 'User', targetId: u.id });
     const p: JwtPayload = { sub: u.id, role: u.role };
     return { token: this.jwt.sign(p), me: await this.account.me(u.id) };

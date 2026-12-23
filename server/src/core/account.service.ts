@@ -41,6 +41,12 @@ export class AccountService {
     return !!(bm?.methodKeyEnc || bm?.last4);
   }
 
+  /** 심사 계정의 매장인지 (답글 · 게시를 바깥에 보내지 않는다, auth/review-demo.ts) */
+  async isReviewStore(storeId: string) {
+    const s = await this.prisma.store.findUnique({ where: { id: storeId }, select: { owner: { select: { email: true } } } });
+    return isReviewEmail(s?.owner?.email);
+  }
+
   /** 처음 시작 튜토리얼 상태. 운영자 · 심사 계정은 건너뛴다 */
   async setup(u: { id: string; role: string; email: string | null }): Promise<SetupState> {
     if (u.role !== 'OWNER' || isReviewEmail(u.email)) return { card: true, naver: 'connected', ig: 'connected', th: 'connected', done: true };

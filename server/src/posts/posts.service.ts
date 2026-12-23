@@ -258,6 +258,12 @@ export class PostsService {
     try {
       const p = (await this.prisma.post.findUnique({ where: { id }, include: INC })) as Full | null;
       if (!p || p.status !== 'publishing') return;
+      // 심사 계정 매장: 바깥에 올리지 않고 바로 게시됨으로
+      if (await this.account.isReviewStore(p.storeId)) {
+        await this.prisma.postTarget.updateMany({ where: { postId: id, status: 'pending' }, data: { status: 'done', error: null, doneAt: new Date() } });
+        await this.prisma.post.update({ where: { id }, data: { status: 'done', publishedAt: new Date() } });
+        return;
+      }
       // 올린 뒤 서버가 압축 중인 파일이면 끝날 때까지 (압축본을 올린다)
       await this.compressor.wait(p.media.flatMap((m) => [m.url, m.sourceUrl ?? '']).filter(Boolean));
       if (!(await this.renderPending(p))) return;

@@ -79,6 +79,12 @@ export class InboxService {
     if (item.replyStatus === 'posted') throw new BadRequestException('이미 답글이 등록됐어요.');
     if (item.replyStatus === 'queued') throw new BadRequestException('등록 중이에요. 잠시 기다려 주세요.');
     const ch = item.channel as InboxChannel;
+    // 심사 계정 매장: 바깥(네이버 · 인스타 · 스레드)에 보내지 않고 바로 등록됨으로
+    if (await this.account.isReviewStore(item.storeId))
+      return this.prisma.inboxItem.update({
+        where: { id: item.id },
+        data: { replyStatus: 'posted', replyBody: body, replyError: null, replyAuto: auto, replyAt: new Date() },
+      });
     const conn = await this.prisma.connection.findUnique({ where: { storeId_channel: { storeId: item.storeId, channel: ch } } });
     if (!conn || conn.status !== 'connected')
       throw new BadRequestException(`${josa(CHANNELS[ch].label, '을/를')} 먼저 연결해 주세요.`);
@@ -103,7 +109,7 @@ export class InboxService {
     const b = this.check(item, body);
     const q = await this.queueReply(item, b);
     // 인스타 · 스레드는 서버가 바로 올린다
-    if (q.channel === 'ig' || q.channel === 'th') return toItem(await this.sns.reply(q, b));
+    if (q.replyStatus === 'queued' && (q.channel === 'ig' || q.channel === 'th')) return toItem(await this.sns.reply(q, b));
     return toItem(q);
   }
 

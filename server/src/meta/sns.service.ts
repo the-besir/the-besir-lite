@@ -88,7 +88,8 @@ export class SnsService {
           fresh += await this.save(c.storeId, 'th', me, L, { id: p.id, caption: p.text ?? '', thumb: null, url: p.permalink ?? null });
         }
       }
-      const followers = ch === 'ig' ? await this.meta.igFollowers(o) : await this.meta.thFollowers(o);
+      // 스레드 팔로워는 화면에 보여 주지 않아 가져오지 않는다 (threads_manage_insights 권한도 받지 않는다)
+      const followers = ch === 'ig' ? await this.meta.igFollowers(o) : null;
       if (followers != null) {
         const date = dbDate(kstDate());
         await this.prisma.metricDaily.upsert({

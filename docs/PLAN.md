@@ -188,7 +188,7 @@ the-besir-lite/
 
 ### 7.2 인스타그램 · 스레드 (서버)
 - **Instagram API with Instagram Login**(페이스북 페이지 없이 인스타 프로페셔널 계정만). 앱에서 로그인 · 허용 → 장기 토큰(60일) 암호화 저장 → 매주 자동 연장(안성깍두기 `meta.refresh`).
-- 권한: 인스타 `instagram_business_basic` · `_content_publish` · `_manage_comments` · `_manage_insights`, 스레드 `threads_basic` · `threads_content_publish` · `threads_read_replies` · `threads_manage_replies` · `threads_manage_insights`.
+- 권한: 인스타 `instagram_business_basic` · `_content_publish` · `_manage_comments` · `_manage_insights`, 스레드 `threads_basic` · `threads_content_publish` · `threads_read_replies` · `threads_manage_replies`.
 - **Meta 앱 검수(Advanced Access) + 비즈니스 인증이 출시 전 필수**(2~4주). 라이트 전용 인스타 앱 · 스레드 앱을 새로 만든다.
 - 개인 계정은 안 된다 → 연결 화면에 프로페셔널 계정 전환 안내.
 

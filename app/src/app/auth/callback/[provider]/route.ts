@@ -20,7 +20,7 @@ async function finish(req: NextRequest, provider: string, code: string | null, s
   if (!r?.ok) return back(r?.status === 503 ? 'setup' : r?.status === 403 ? 'blocked' : 'server');
   const j = (await r.json()) as { token: string; isNew: boolean; me?: { profileComplete?: boolean } };
   // 이름 · 성별 · 연령대 · 연락처가 빠졌으면 가입 정보부터, 매장이 없으면 앱이 네이버 연결로 보낸다
-  const next = j.me?.profileComplete === false ? '/signup' : j.isNew ? '/onboarding' : '/';
+  const next = j.me?.profileComplete === false ? '/signup' : '/';
   const res = NextResponse.redirect(new URL(next, req.url), 303);
   setToken(res, 'lite_token', j.token);
   res.cookies.delete('lite_oauth_state');

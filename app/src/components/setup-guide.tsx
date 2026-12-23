@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * 처음 시작 튜토리얼 (홈). 카드 등록 → 네이버 → 인스타그램 → 스레드 순서로 하나씩.
- * 네 단계를 마치기 전에는 홈 밖 화면을 쓸 수 없다 (app-context 가 홈으로 돌려보낸다).
- * 카드는 등록만 하고 결제는 하지 않는다. 결제는 튜토리얼을 마친 뒤 요금제 화면에서.
+ * 처음 시작 튜토리얼 (홈). 카드 등록 · 네이버 · 인스타그램 · 스레드를 아무 순서로나 한다 (잠금 없음).
+ * '건너뛰고 둘러보기'로 언제든 넘어갈 수 있다 (app-context.skipSetup). 가입하면 5일 체험이라 카드 없이도 모든 기능을 쓴다.
+ * 카드는 등록만 하고 결제는 하지 않는다. 결제는 요금제 화면에서.
  */
 import type { SetupChannel, SetupState } from '@lite/shared';
 import { Button, Card, ChannelIcon, cn, useToast } from '@lite/ui';
@@ -36,26 +36,20 @@ function statusOf(s: SetupState): Record<StepKey, Status> {
     ['th', chDone(s.th)],
   ];
   const out = {} as Record<StepKey, Status>;
-  let reached = false;
-  for (const [k, ok] of order) {
-    if (ok) out[k] = 'done';
-    else if (!reached) {
-      reached = true;
-      // 네이버는 맥미니가 로그인하는 동안 '기다리는 중'
-      out[k] = k === 'naver' && s.naver === 'connecting' ? 'wait' : 'now';
-    } else out[k] = 'locked';
-  }
+  // 순서 잠금 없음: 안 한 단계는 모두 바로 할 수 있다. 네이버는 맥미니가 로그인하는 동안 '기다리는 중'
+  for (const [k, ok] of order) out[k] = ok ? 'done' : k === 'naver' && s.naver === 'connecting' ? 'wait' : 'now';
   return out;
 }
 
 export function SetupGuide({ setup }: { setup: SetupState }) {
-  const { me, storeId, refresh } = useApp();
+  const { me, storeId, refresh, skipSetup } = useApp();
   const router = useRouter();
   const toast = useToast();
   const bridge = useBridge();
   const [busy, setBusy] = useState<StepKey | null>(null);
   const st = statusOf(setup);
   const doneCount = Object.values(st).filter((v) => v === 'done').length;
+  const firstNow = (Object.keys(st) as StepKey[]).find((k) => st[k] === 'now');
 
   // 네이버 연결은 맥미니가 처리해서 시간이 걸린다. 기다리는 동안 상태를 다시 묻는다
   useEffect(() => {
@@ -109,9 +103,9 @@ export function SetupGuide({ setup }: { setup: SetupState }) {
       <div className="mb-5 pt-2 lg:mb-7 lg:pt-0">
         <p className="text-sm font-medium text-ink-3">{me?.name ?? '사장'}님, 환영해요</p>
         <h1 className="mt-1 text-[26px] leading-tight font-extrabold tracking-tight lg:text-[28px]">
-          시작하려면 <span className="text-brand">4단계</span>만 마쳐 주세요
+          계정을 <span className="text-brand">연결</span>해 보세요
         </h1>
-        <p className="mt-2 text-[14px] text-ink-3">네 단계를 마쳐야 리뷰함 · 댓글함 · 게시글을 쓸 수 있어요. ({doneCount} / 4)</p>
+        <p className="mt-2 text-[14px] text-ink-3">연결하면 리뷰 · 댓글을 모아 오고 게시글을 올려요. 나중에 해도 돼요. ({doneCount} / 4)</p>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
           <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${(doneCount / 4) * 100}%` }} />
         </div>
@@ -122,7 +116,7 @@ export function SetupGuide({ setup }: { setup: SetupState }) {
           const v = st[s.key];
           const appCard = s.key === 'card' && bridge?.isApp;
           return (
-            <Card key={s.key} className={cn('flex items-center gap-4 p-4 lg:p-5', v === 'now' && 'ring-2 ring-brand', v === 'locked' && 'opacity-55')}>
+            <Card key={s.key} className={cn('flex items-center gap-4 p-4 lg:p-5', v === 'now' && s.key === firstNow && 'ring-2 ring-brand', v === 'locked' && 'opacity-55')}>
               <div className="relative shrink-0">
                 {icon[s.key]}
                 {v === 'done' && (
@@ -161,6 +155,29 @@ export function SetupGuide({ setup }: { setup: SetupState }) {
           );
         })}
       </div>
+
+      <Button className="mt-6" block size="lg" variant="soft" onClick={() => skipSetup(true)}>
+        건너뛰고 둘러보기
+      </Button>
+      <p className="mt-2 text-center text-[12px] text-ink-3">홈에서 언제든 다시 연결할 수 있어요.</p>
     </div>
+  );
+}
+
+/** 튜토리얼을 건너뛴 뒤 홈 위에 보이는 '연결 이어 하기' */
+export function SetupResume({ setup }: { setup: SetupState }) {
+  const { skipSetup } = useApp();
+  const left = [setup.card, chDone(setup.naver), chDone(setup.ig), chDone(setup.th)].filter((v) => !v).length;
+  if (!left) return null;
+  return (
+    <Card className="mb-5 flex items-center gap-3 p-4">
+      <div className="min-w-0 flex-1">
+        <p className="text-[14px] font-bold">연결이 {left}개 남았어요</p>
+        <p className="mt-0.5 text-[13px] text-ink-3">네이버 · 인스타 · 스레드를 연결하면 리뷰와 댓글을 모아 와요.</p>
+      </div>
+      <Button size="sm" onClick={() => skipSetup(false)}>
+        이어 하기
+      </Button>
+    </Card>
   );
 }

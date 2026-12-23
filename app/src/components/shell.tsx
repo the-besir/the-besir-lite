@@ -27,9 +27,8 @@ const NAV: NavItem[] = [
 
 /** 처음 시작 튜토리얼 중에는 홈 · 설정만 보인다 */
 function useNav() {
-  const { me } = useApp();
-  const setup = !me?.setup || me.setup.done;
-  return setup ? NAV : NAV.filter((n) => n.href === '/' || n.href === '/settings');
+  const { setupOpen } = useApp();
+  return setupOpen ? NAV.filter((n) => n.href === '/' || n.href === '/settings') : NAV;
 }
 
 function useActive() {
@@ -65,7 +64,7 @@ function Sidebar({ onStore }: { onStore: () => void }) {
   const active = useActive();
   const nav = useNav();
   const todo = useTodo();
-  const { store, me } = useApp();
+  const { store, me, setupOpen } = useApp();
   const router = useRouter();
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-line bg-card lg:flex">
@@ -75,7 +74,7 @@ function Sidebar({ onStore }: { onStore: () => void }) {
       <div className="px-3">
         <StoreButton store={store} onClick={onStore} className="w-full" />
       </div>
-      {(!me?.setup || me.setup.done) && (
+      {!setupOpen && (
         <div className="px-3 pt-4">
           <Button block onClick={() => router.push('/posts/new')}>
             <Sparkles className="size-4" /> AI 게시글 만들기

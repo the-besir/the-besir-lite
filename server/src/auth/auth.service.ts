@@ -1,7 +1,10 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { Prisma, Role, User } from '@prisma/client';
+import { TRIAL_DAYS } from '@lite/shared';
 import { devAuth } from '../common/env';
+import { J } from '../prisma/json';
+import { DEFAULT_TONE } from '../views/views';
 import { AccountService } from '../core/account.service';
 import { AuditService } from '../core/audit.service';
 import { ConnectionOps } from '../core/connection-ops.service';
@@ -39,8 +42,10 @@ export class AuthService {
         ...d,
         role: d.role ?? 'OWNER',
         ...(login ? { accounts: { create: { ...login, lastLoginAt: new Date() } } } : {}),
-        // 무료 요금제 · 체험 없음: 결제 전 상태로 시작하고, 결제한 날부터 쓴다
-        subscription: { create: { plan: 'free', status: 'free' } },
+        // 가입하면 카드 없이 TRIAL_DAYS 일 동안 모든 기능 (끝나면 결제 전 free, billing.renewDue)
+        subscription: { create: { plan: 'plus', status: 'trialing', trialEndsAt: new Date(Date.now() + TRIAL_DAYS * 86_400_000) } },
+        // 튜토리얼(카드 · 네이버 · 인스타 · 스레드)을 건너뛰어도 화면을 쓸 수 있게 빈 매장을 둔다. 네이버를 연결하면 이 매장에 이어진다
+        ...(d.role && d.role !== 'OWNER' ? {} : { stores: { create: { name: '내 매장', industry: 'etc', address: '', tone: J(DEFAULT_TONE) } } }),
       },
     });
   }

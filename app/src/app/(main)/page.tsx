@@ -6,7 +6,7 @@ import { AlertTriangle, ChevronRight, Heart, Link2, MessageCircleWarning, Messag
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { InboxPreview } from '@/components/inbox-preview';
-import { SetupGuide } from '@/components/setup-guide';
+import { SetupGuide, SetupResume } from '@/components/setup-guide';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { useQuery } from '@/lib/query';
@@ -31,10 +31,10 @@ function useGreet() {
 }
 
 export default function HomePage() {
-  const { me } = useApp();
+  const { me, setupOpen } = useApp();
   if (!me) return null;
-  // 처음 시작 튜토리얼을 마치기 전에는 안내만
-  if (me.setup && !me.setup.done) return <SetupGuide setup={me.setup} />;
+  // 처음 시작 튜토리얼 (건너뛰면 대시보드, 대시보드 위에 '이어 하기')
+  if (setupOpen && me.setup) return <SetupGuide setup={me.setup} />;
   return <Dashboard />;
 }
 
@@ -47,6 +47,7 @@ function Dashboard() {
 
   return (
     <div>
+      {me?.setup && !me.setup.done && <SetupResume setup={me.setup} />}
       <div className="mb-5 pt-2 lg:mb-7 lg:pt-0">
         <p className="text-sm font-medium text-ink-3">{greet && `${greet}, `}{me?.name ?? '사장'}님</p>
         <h1 className="mt-1 text-[26px] leading-tight font-extrabold tracking-tight lg:text-[28px]">

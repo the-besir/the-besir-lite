@@ -14,6 +14,10 @@ interface AppCtx {
   setStoreId: (id: string) => void;
   loading: boolean;
   refresh: () => void;
+  /** 처음 시작 튜토리얼을 보여 줄지 (마치지 않았고 건너뛰지도 않음) */
+  setupOpen: boolean;
+  /** 튜토리얼 건너뛰기 · 다시 보기 (이 기기에 기억) */
+  skipSetup: (skip: boolean) => void;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
@@ -29,20 +33,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [storeId, setId] = useState<string | null>(null);
   const router = useRouter();
   const path = usePathname();
+  const uid = me.data?.id;
+  const [skipped, setSkipped] = useState(false);
+  useEffect(() => {
+    if (uid) setSkipped(localStorage.getItem(`lite.setup-skip:${uid}`) === '1');
+  }, [uid]);
+  const skipSetup = useCallback(
+    (skip: boolean) => {
+      if (uid) skip ? localStorage.setItem(`lite.setup-skip:${uid}`, '1') : localStorage.removeItem(`lite.setup-skip:${uid}`);
+      setSkipped(skip);
+    },
+    [uid],
+  );
+  const setupOpen = !!me.data?.setup && !me.data.setup.done && !skipped;
 
-  // 순서: 가입 정보(이름 · 성별 · 연령대 · 연락처) → 처음 시작 튜토리얼(홈: 카드 → 네이버 → 인스타 → 스레드) → 결제(요금제 화면).
-  // 튜토리얼 중에는 홈과 그 단계에 필요한 화면만, 결제 전에는 설정 · 요금제 · 결제수단 · 알림만 열린다 (서버도 402 로 막는다)
+  // 순서: 가입 정보(이름 · 성별 · 연령대 · 연락처) → 처음 시작 튜토리얼(홈, 건너뛸 수 있음) → 체험 5일 → 결제(요금제 화면).
+  // 튜토리얼을 보는 중에는 홈과 그 단계에 필요한 화면만, 체험이 끝나고 결제 전이면 설정 · 요금제 · 결제수단 · 알림만 열린다 (서버도 402 로 막는다)
   useEffect(() => {
     const m = me.data;
     if (!m) return;
     const under = (list: string[]) => list.some((p) => path === p || path.startsWith(p + '/'));
     if (!m.profileComplete) router.replace('/signup');
-    else if (m.setup && !m.setup.done) {
+    else if (setupOpen) {
       if (path !== '/' && path !== '/settings' && !under(SETUP_OK)) router.replace('/');
     } else if (m.role !== 'OPERATOR' && !isPaidPlan(m.subscription?.plan)) {
       if (path !== '/settings' && !under(UNPAID_OK)) router.replace('/settings/plan');
     }
-  }, [me.data, router, path]);
+  }, [me.data, router, path, setupOpen]);
 
   useEffect(() => {
     const list = stores.data;
@@ -68,8 +85,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         invalidate('me');
         invalidate('stores');
       },
+      setupOpen,
+      skipSetup,
     }),
-    [me.data, me.loading, stores.data, stores.loading, storeId, setStoreId],
+    [me.data, me.loading, stores.data, stores.loading, storeId, setStoreId, setupOpen, skipSetup],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

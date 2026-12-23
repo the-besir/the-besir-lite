@@ -90,6 +90,34 @@ function Onboarding() {
             네이버 계정 연결하기
           </Button>
           <p className="mt-3 text-center text-xs leading-relaxed text-ink-3">연결을 시작하면 홈으로 돌아가요. 다음 단계에서 인스타그램 · 스레드를 이어요.</p>
+          {/* 매장이 없으면 설정 탭이 없다: 여기서도 로그아웃 · 탈퇴할 수 있게 (앱스토어 5.1.1(v) 계정 삭제) */}
+          {!adding && (
+            <div className="mt-6 flex justify-center gap-4 text-[13px] text-ink-3">
+              <button
+                className="underline underline-offset-2"
+                onClick={async () => {
+                  await api.logout();
+                  location.href = '/login';
+                }}
+              >
+                로그아웃
+              </button>
+              <button
+                className="underline underline-offset-2"
+                onClick={async () => {
+                  if (!confirm('탈퇴할까요? 가입 정보가 지워지고 되돌릴 수 없어요.')) return;
+                  try {
+                    await api.deleteAccount();
+                    location.href = '/login';
+                  } catch (e) {
+                    alert(e instanceof Error ? e.message : '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.');
+                  }
+                }}
+              >
+                탈퇴
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

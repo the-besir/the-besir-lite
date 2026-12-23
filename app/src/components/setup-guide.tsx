@@ -49,7 +49,8 @@ export function SetupGuide({ setup }: { setup: SetupState }) {
   const [busy, setBusy] = useState<StepKey | null>(null);
   const st = statusOf(setup);
   const doneCount = Object.values(st).filter((v) => v === 'done').length;
-  const firstNow = (Object.keys(st) as StepKey[]).find((k) => st[k] === 'now');
+  // 앱에서는 카드를 등록할 수 없으니 강조는 그다음 단계부터
+  const firstNow = (Object.keys(st) as StepKey[]).find((k) => st[k] === 'now' && !(k === 'card' && bridge?.isApp));
 
   // 네이버 연결은 맥미니가 처리해서 시간이 걸린다. 기다리는 동안 상태를 다시 묻는다
   useEffect(() => {

@@ -47,7 +47,7 @@ export const TRANSFERS: { name: string; country: string | null; items: string; w
   },
   {
     name: 'Supabase, Inc. (privacy@supabase.io)',
-    country: null,
+    country: '대한민국',
     items: '이 방침 1조의 수집 항목 전부',
     when: '서비스 이용 중 계속',
     how: '암호화된 통신망으로 전송 · 보관',

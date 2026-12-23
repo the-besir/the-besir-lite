@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Logo } from '@/components/logo';
 import { api } from '@/lib/api';
-import { invalidate, useQuery } from '@/lib/query';
+import { invalidate, setCache, useQuery } from '@/lib/query';
 
 /** 010-1234-5678 모양으로 (입력하면서) */
 function formatPhone(v: string) {
@@ -47,7 +47,9 @@ export default function SignupPage() {
     if (!ok) return;
     setBusy(true);
     try {
-      await api.saveProfile({ name: name.trim(), gender: gender as Gender, ageRange: age as AgeRange, phone });
+      const me = await api.saveProfile({ name: name.trim(), gender: gender as Gender, ageRange: age as AgeRange, phone });
+      // 캐시를 저장 결과로 바로 바꾼다. 무효화만 하면 홈이 다시 읽기 전 옛 정보(가입 정보 미완료)로 이 화면에 돌려보낸다
+      setCache('me', () => me);
       invalidate('me');
       const stores = await api.stores();
       router.replace(stores.length ? '/' : '/onboarding');

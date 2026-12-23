@@ -1,4 +1,4 @@
-import { AccountService } from './account.service';
+import { AccountService, isReviewEmail } from './account.service';
 
 /** 처음 시작 튜토리얼 상태 (카드 → 네이버 → 인스타 → 스레드) */
 function svc(card: boolean, conns: { channel: string; status: string }[]) {
@@ -34,6 +34,9 @@ describe('setup', () => {
   it('운영자 · 심사 계정은 건너뛴다', async () => {
     expect((await svc(false, []).setup({ ...owner, role: 'OPERATOR' })).done).toBe(true);
     expect((await svc(false, []).setup({ ...owner, email: 'toss-review@review.the-besir.com' })).done).toBe(true);
+    // Meta 심사자는 튜토리얼만 건너뛰고, 시험 계정 취급(가짜 답글 · 게시)은 받지 않는다
+    expect((await svc(false, []).setup({ ...owner, email: 'meta-review@meta-review.the-besir.com' })).done).toBe(true);
+    expect(isReviewEmail('meta-review@meta-review.the-besir.com')).toBe(false);
   });
 });
 

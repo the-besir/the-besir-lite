@@ -198,13 +198,6 @@ export class MetaClient {
     return j.data ?? [];
   }
 
-  async thFollowers(o: MetaOauth): Promise<number | null> {
-    const j = await this.get<{ data?: { total_value?: { value?: number } }[] }>(
-      `${TH_API}/me/threads_insights?metric=followers_count&access_token=${encodeURIComponent(o.accessToken)}`,
-    ).catch(() => null);
-    return j?.data?.[0]?.total_value?.value ?? null;
-  }
-
   /** 60일 토큰 연장. 새 토큰 · 남은 초. 통합 로그인 사용자 토큰은 fb_exchange_token 으로 다시 받는다 */
   async refresh(kind: 'ig' | 'th', token: string, via?: string) {
     const t = encodeURIComponent(token);

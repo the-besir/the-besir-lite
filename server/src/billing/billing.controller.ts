@@ -1,15 +1,23 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
-import { IsIn, IsString, MaxLength } from 'class-validator';
+import { Body, Controller, Delete, Get, Header, HttpCode, Post } from '@nestjs/common';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PLAN_KEYS } from '@lite/shared';
 import { CurrentUser, Public } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
-import { env } from '../common/env';
 import { AccountService } from '../core/account.service';
 import { BillingService } from './billing.service';
 
-class BrandpayAuthDto {
-  @IsString() @MaxLength(500) code!: string;
-  @IsString() @MaxLength(300) customerKey!: string;
+/** 나이스 빌링 결제창 returnUrl 로 온 값 (앱의 /billing/nice/return 이 그대로 넘긴다) */
+class NiceReturnDto {
+  @IsOptional() @IsString() @MaxLength(10) authResultCode?: string;
+  @IsOptional() @IsString() @MaxLength(500) authResultMsg?: string;
+  @IsOptional() @IsString() @MaxLength(64) tid?: string;
+  @IsOptional() @IsString() @MaxLength(64) clientId?: string;
+  @IsOptional() @IsString() @MaxLength(64) orderId?: string;
+  @IsOptional() @IsString() @MaxLength(20) amount?: string;
+  @IsOptional() @IsString() @MaxLength(500) mallReserved?: string;
+  @IsOptional() @IsString() @MaxLength(64) authToken?: string;
+  @IsOptional() @IsString() @MaxLength(256) signature?: string;
+  @IsOptional() @IsString() @MaxLength(2) isBill?: string;
 }
 class SubscribeDto {
   @IsIn(PLAN_KEYS) plan!: string;
@@ -23,11 +31,11 @@ export class BillingController {
     private readonly account: AccountService,
   ) {}
 
-  /** 브랜드페이 클라이언트 키 (공개 키, test_ck_ / live_ck_). 앱은 Vercel 의 TOSS_CLIENT_KEY 가 없으면 여기서 받는다 */
-  @Get('billing/brandpay/key')
+  /** 결제 준비가 됐는지 (나이스 키) */
+  @Get('billing/ready')
   @Public()
-  key() {
-    return { clientKey: env('TOSS_CLIENT_KEY') ?? env('NEXT_PUBLIC_TOSS_CLIENT_KEY') };
+  ready() {
+    return { ready: this.svc.ready };
   }
 
   @Get('subscription')
@@ -35,17 +43,24 @@ export class BillingController {
     return this.account.subscriptionView(u.id);
   }
 
-  @Post('billing/brandpay/auth')
+  /** 카드 등록 시작: 나이스 빌링 결제창에 넘길 clientId · orderId */
+  @Post('billing/card/start')
   @HttpCode(200)
-  auth(@CurrentUser() u: AuthUser, @Body() d: BrandpayAuthDto) {
-    return this.svc.authBrandpay(u, d.code, d.customerKey);
+  startCard(@CurrentUser() u: AuthUser) {
+    return this.svc.startCard(u);
   }
 
-  /** 등록 · 결제 관리 창을 닫은 뒤: 브랜드페이에 등록된 결제수단을 다시 읽는다 */
-  @Post('billing/brandpay/sync')
+  /** 결제창 결과로 카드 등록 마치기. 로그인 쿠키가 없어 서명한 주문번호 · 나이스 서명으로 확인한다 */
+  @Post('billing/card/finish')
+  @Public()
   @HttpCode(200)
-  sync(@CurrentUser() u: AuthUser) {
-    return this.svc.syncBrandpay(u.id);
+  finishCard(@Body() d: NiceReturnDto) {
+    return this.svc.finishCard(d);
+  }
+
+  @Delete('billing/card')
+  removeCard(@CurrentUser() u: AuthUser) {
+    return this.svc.removeCard(u);
   }
 
   @Post('subscription')
@@ -71,11 +86,13 @@ export class BillingController {
     return this.svc.payments(u.id);
   }
 
-  /** 토스 웹훅 (본문은 다시 조회해 확인하므로 서명 없이 받는다) */
-  @Post('billing/webhook/toss')
+  /** 나이스 웹훅. 서명을 확인하고, 응답은 text/html "OK" 여야 성공으로 본다 */
+  @Post('billing/webhook/nice')
   @Public()
   @HttpCode(200)
-  webhook(@Body() body: Record<string, any>) {
-    return this.svc.webhook(body);
+  @Header('content-type', 'text/html; charset=utf-8')
+  async webhook(@Body() body: Record<string, any>) {
+    await this.svc.webhook(body).catch(() => undefined);
+    return 'OK';
   }
 }

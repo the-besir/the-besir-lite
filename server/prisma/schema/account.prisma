@@ -94,9 +94,9 @@ model BillingMethod {
   id             String   @id @default(uuid(7))
   userId         String   @unique
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  provider       String   @default("toss_brandpay")
+  provider       String   @default("nicepay")
   customerKey    String
-  /// 브랜드페이 accessToken · methodKey (enc:v1)
+  /// methodKeyEnc: 나이스 빌키(bid) (enc:v1). accessTokenEnc 는 옛 브랜드페이용, 안 씀
   accessTokenEnc String?
   methodKeyEnc   String?
   brand          String?

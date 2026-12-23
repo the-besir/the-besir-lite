@@ -27,7 +27,7 @@ export const SERVICE = '더비서 라이트';
 
 /** 처리 위탁 (개인정보 처리방침 5조) */
 export const PROCESSORS: { name: string; work: string }[] = [
-  { name: '토스페이먼츠㈜', work: '정기결제 · 결제수단(브랜드페이) 등록 · 환불' },
+  { name: '나이스페이먼츠㈜', work: '정기결제 · 결제수단(카드) 등록 · 환불' },
   { name: '㈜클라우드타입 (Cloudtype)', work: '서비스 서버 운영' },
   { name: 'Supabase, Inc.', work: '데이터베이스 보관' },
   { name: 'Vercel Inc.', work: '웹 화면 제공 (접속 처리)' },

@@ -42,7 +42,7 @@ export default function SettingsPage() {
 
         <SettingsGroup title="계정">
           <SettingsRow href="/settings/plan" icon={<CreditCard className="size-[18px]" />} title="요금제" detail={sub ? planOf(sub.plan).name : ''} />
-          <SettingsRow href="/settings/billing" icon={<Wallet className="size-[18px]" />} title="결제수단 · 결제 내역" detail={sub?.card ? `${sub.card.brand} •••• ${sub.card.last4}` : '토스페이먼츠 브랜드페이'} />
+          <SettingsRow href="/settings/billing" icon={<Wallet className="size-[18px]" />} title="결제수단 · 결제 내역" detail={sub?.card ? `${sub.card.brand}${sub.card.last4 !== '****' ? ` •••• ${sub.card.last4}` : ''}` : '카드 등록'} />
           <SettingsRow href="/settings/notifications" icon={<Bell className="size-[18px]" />} title="알림" detail="불만 리뷰 · 주간 리포트" />
         </SettingsGroup>
 

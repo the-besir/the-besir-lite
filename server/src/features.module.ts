@@ -5,7 +5,7 @@ import { AiHandlers } from './ai/ai-handlers';
 import { AiRunner } from './ai/ai-runner';
 import { BillingController } from './billing/billing.controller';
 import { BillingService } from './billing/billing.service';
-import { TossClient } from './billing/toss.client';
+import { NiceClient } from './billing/nice.client';
 import { CollectorController } from './collector/collector.controller';
 import { CollectorService } from './collector/collector.service';
 import { FixedWorkers } from './collector/fixed-workers';
@@ -56,7 +56,7 @@ import { TemplatesService } from './templates/templates.service';
     VideoRenderer,
     ConnectionsService,
     BillingService,
-    TossClient,
+    NiceClient,
     CollectorService,
     FixedWorkers,
     WorkerGuard,

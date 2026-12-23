@@ -12,7 +12,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
-import { addPaymentMethod } from '@/lib/brandpay';
+import { registerCard, useCardReturn } from '@/lib/nicepay';
 import { useBridge } from '@/lib/bridge';
 import { invalidate } from '@/lib/query';
 
@@ -20,7 +20,7 @@ type StepKey = 'card' | 'naver' | 'ig' | 'th';
 type Status = 'done' | 'now' | 'wait' | 'locked';
 
 const STEPS: { key: StepKey; title: string; sub: string }[] = [
-  { key: 'card', title: '카드 등록', sub: '토스 브랜드페이에 카드를 등록해요. 지금은 결제되지 않아요.' },
+  { key: 'card', title: '카드 등록', sub: '정기결제에 쓸 카드를 등록해요. 지금은 결제되지 않아요.' },
   { key: 'naver', title: '네이버 스마트플레이스 연결', sub: '관리 중인 매장을 자동으로 불러오고 리뷰를 모아요.' },
   { key: 'ig', title: '인스타그램 연결', sub: '댓글을 모으고 게시글을 올려요. 프로페셔널(비즈니스) 계정이어야 해요.' },
   { key: 'th', title: '스레드 연결', sub: '댓글을 모으고 게시글을 올려요.' },
@@ -64,17 +64,20 @@ export function SetupGuide({ setup }: { setup: SetupState }) {
     return () => clearInterval(t);
   }, [setup.naver, refresh]);
 
+  useCardReturn((ok, msg) => {
+    invalidate('subscription');
+    refresh();
+    toast(ok ? '카드를 등록했어요' : msg || '카드를 등록하지 못했어요', { tone: ok ? 'ok' : 'bad' });
+  });
+
   async function run(k: StepKey) {
     setBusy(k);
     try {
       if (k === 'card') {
         if (!me) return;
-        await addPaymentMethod(me.id);
-        const fresh = await api.syncBrandpay();
-        if (!fresh.card) throw new Error('카드 등록이 끝나지 않았어요. 다시 시도해 주세요');
-        invalidate('subscription');
-        refresh();
-        toast('카드를 등록했어요', { tone: 'ok' });
+        // 나이스 카드 등록 창 → 끝나면 지금 화면으로 ?card=ok 로 돌아온다
+        await registerCard(location.pathname);
+        return;
       } else if (k === 'naver') {
         router.push(setup.naver === 'action' ? '/settings/connections' : '/onboarding');
       } else {

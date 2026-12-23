@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * 주문서: 고른 요금제 · 결제 주기 · 금액을 확인하고 브랜드페이로 결제.
- * 결제수단이 없으면 브랜드페이 등록 창을 먼저 띄운다 (토스 심사 화면 5~8 단계).
+ * 주문서: 고른 요금제 · 결제 주기 · 금액을 확인하고 등록한 카드로 결제 (나이스페이먼츠 정기결제).
+ * 카드가 없으면 나이스 카드 등록 창을 먼저 띄우고, 등록이 끝나 이 화면으로 돌아오면(?card=ok) 결제하기를 다시 누른다.
  */
 import { PLAN_KEYS, PLANS, won, type PlanKey } from '@lite/shared';
 import { Button, Card, Segmented, cn, useToast } from '@lite/ui';
@@ -14,7 +14,7 @@ import { PlanArt } from '@/components/plan-art';
 import { PageHeader } from '@/components/shell';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
-import { addPaymentMethod, brandpayEnabled } from '@/lib/brandpay';
+import { billingReady, registerCard, useCardReturn } from '@/lib/nicepay';
 import { useBridge } from '@/lib/bridge';
 import { invalidate, useQuery } from '@/lib/query';
 
@@ -46,14 +46,20 @@ function Checkout() {
   const discount = list - price;
   const period = cycle === 'yearly' ? '1년' : '1개월';
 
+  useCardReturn((ok, msg) => {
+    invalidate('subscription');
+    refresh();
+    toast(ok ? '카드를 등록했어요. 동의 후 결제하기를 눌러 결제를 마쳐 주세요' : msg || '카드를 등록하지 못했어요', { tone: ok ? 'ok' : 'bad' });
+  });
+
   async function pay() {
     setBusy(true);
     try {
       if (!sub?.card) {
-        if (!(await brandpayEnabled()) || !me) throw new Error('결제 준비 중이에요. 잠시 후 다시 시도해 주세요');
-        await addPaymentMethod(me.id);
-        const fresh = await api.syncBrandpay();
-        if (!fresh.card) throw new Error('결제수단 등록이 끝나지 않았어요. 다시 시도해 주세요');
+        if (!(await billingReady()) || !me) throw new Error('결제 준비 중이에요. 잠시 후 다시 시도해 주세요');
+        // 카드 등록 창 → 끝나면 이 주문서로 돌아온다 (같은 요금제 · 주기)
+        await registerCard(`/settings/plan/checkout?plan=${plan}&cycle=${cycle}`);
+        return;
       }
       await api.changePlan(plan, cycle);
       invalidate('subscription');
@@ -141,8 +147,8 @@ function Checkout() {
             <label className="mt-3 flex cursor-pointer items-center gap-3 rounded-xl border-2 border-brand bg-brand/5 px-4 py-3">
               <input type="radio" name="method" checked readOnly className="size-4 accent-[var(--color-brand,#5b55e8)]" />
               <span className="flex-1">
-                <span className="block text-[14px] font-bold">토스페이먼츠 브랜드페이</span>
-                <span className="block text-[12px] text-ink-3">{sub?.card ? `${sub.card.brand} •••• ${sub.card.last4}` : '카드 · 계좌를 한 번 등록하면 다음부터 자동결제'}</span>
+                <span className="block text-[14px] font-bold">신용 · 체크카드 자동결제</span>
+                <span className="block text-[12px] text-ink-3">{sub?.card ? `${sub.card.brand}${sub.card.last4 !== '****' ? ` •••• ${sub.card.last4}` : ''}` : '카드를 한 번 등록하면 다음부터 자동결제 (나이스페이먼츠)'}</span>
               </span>
               <CreditCard className="size-5 text-brand" />
             </label>

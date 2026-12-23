@@ -87,8 +87,12 @@ export interface Api {
   changePlan(plan: PlanKey, cycle: 'monthly' | 'yearly'): Promise<Subscription>;
   cancel(): Promise<Subscription>;
   resume(): Promise<Subscription>;
-  /** 브랜드페이 등록 · 관리 창을 닫은 뒤 서버가 결제수단을 다시 읽는다 */
-  syncBrandpay(): Promise<Subscription>;
+  /** 결제 준비가 됐는지 (서버에 나이스 키) */
+  billingReady(): Promise<{ ready: boolean }>;
+  /** 카드 등록 시작: 나이스 빌링 결제창에 넘길 값 (lib/nicepay.ts) */
+  startCard(): Promise<{ clientId: string; orderId: string; goodsName: string; fake: boolean }>;
+  /** 카드 지우기 (구독이 이어지는 중이면 서버가 막는다) */
+  removeCard(): Promise<Subscription>;
   logout(): Promise<void>;
   consents(): Promise<ConsentState[]>;
   setConsent(kind: ConsentKind, agreed: boolean): Promise<ConsentState>;
@@ -178,7 +182,9 @@ const serverApi: Api = {
   changePlan: (plan, cycle) => call('POST', '/subscription', { plan, cycle }),
   cancel: () => call('POST', '/subscription/cancel'),
   resume: () => call('POST', '/subscription/resume'),
-  syncBrandpay: () => call('POST', '/billing/brandpay/sync'),
+  billingReady: () => call('GET', '/billing/ready'),
+  startCard: () => call('POST', '/billing/card/start'),
+  removeCard: () => call('DELETE', '/billing/card'),
   consents: () => call('GET', '/me/consents'),
   setConsent: (kind, agreed) => call('PUT', `/me/consents/${kind}`, { agreed }),
   logout: async () => {

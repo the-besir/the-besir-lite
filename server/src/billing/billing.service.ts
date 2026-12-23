@@ -10,11 +10,11 @@ import { AuditService } from '../core/audit.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { chargeAmount, isPlanKey, nextRetryAt, PLAN_RANK, prorate } from './limits';
-import { TossClient, type BrandpayMethod } from './toss.client';
+import { last4Of, NiceClient, NiceUnknownError, type NiceIssue, type NiceReturn } from './nice.client';
 
 type Cycle = 'monthly' | 'yearly';
 const periodEnd = (from: Date, c: Cycle) => addMonths(from, c === 'yearly' ? 12 : 1);
-const orderId = () => `lite_${Date.now()}_${randomBytes(4).toString('hex')}`;
+const orderId = () => `lite_${Date.now()}_${randomBytes(6).toString('hex')}`;
 
 /** 구독 · 결제 (docs/PLAN.md 10장) */
 @Injectable()
@@ -23,87 +23,116 @@ export class BillingService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly toss: TossClient,
+    private readonly nice: NiceClient,
     private readonly account: AccountService,
     private readonly audit: AuditService,
     private readonly notes: NotificationsService,
   ) {}
 
-  /** 브랜드페이 결제수단 등록 확인 (redirectUrl 콜백). customerKey 는 앱이 Me.id 를 쓴다 */
-  async authBrandpay(u: AuthUser, code: string, customerKey: string) {
-    // 토스 안내: 주소에 온 customerKey 를 그대로 믿지 말고 로그인한 사람 것과 맞춰 본다
-    if (customerKey !== u.id) throw new ForbiddenException('결제수단을 등록할 수 없어요. 다시 로그인해 주세요.');
-    const r = await this.toss.authorize(customerKey, code).catch((e: Error) => {
-      throw new BadRequestException(`결제수단을 확인하지 못했어요. ${e.message}`);
-    });
-    // 토스는 약관 동의 직후(카드를 넣기 전)에도 이 주소를 부른다. 그때는 아직 결제수단이 없으니 통과시키고,
-    // 등록 창이 끝난 뒤 앱이 부르는 sync 가 결제수단을 저장한다
-    if (!r.method) return { ok: true, card: null };
-    await this.saveMethod(u.id, customerKey, r.method, r.accessToken);
-    return { ok: true, card: { brand: r.method.brand, last4: r.method.last4 } };
+  /** 결제 준비가 됐는지 (나이스 키가 있거나 개발용 가짜 결제) */
+  get ready() {
+    return this.nice.enabled || this.nice.fake;
   }
 
   /**
-   * 브랜드페이에 지금 등록된 결제수단을 다시 읽어 맞춘다.
-   * 등록 창 · 결제 관리 창(수단 바꾸기 · 지우기 · 탈퇴)을 닫은 뒤 앱이 부르고, METHOD_UPDATED · CUSTOMER_STATUS_CHANGED 웹훅도 부른다.
+   * 카드 등록 시작: 나이스 빌링 결제창에 넘길 값. 주문번호에 회원을 묶어 서명한다
+   * (returnUrl 은 나이스가 다른 사이트에서 POST 로 보내 로그인 쿠키가 안 온다).
    */
-  async syncBrandpay(userId: string) {
-    if (!this.toss.enabled && !this.toss.fake) return this.account.subscriptionView(userId);
-    const m = await this.toss.methods(userId).catch((e: Error) => {
-      throw new BadRequestException(`결제수단을 확인하지 못했어요. ${e.message}`);
-    });
-    if (m) await this.saveMethod(userId, userId, m);
-    else {
-      const had = await this.prisma.billingMethod.deleteMany({ where: { userId } });
-      if (had.count) await this.audit.log({ actorId: userId, action: 'billing.method.remove', target: 'User', targetId: userId });
-    }
-    return this.account.subscriptionView(userId);
+  startCard(u: AuthUser) {
+    if (!this.ready) throw new BadRequestException('결제 준비 중이에요. 잠시 후 다시 시도해 주세요.');
+    return {
+      clientId: this.nice.clientId ?? 'dev',
+      orderId: this.nice.billOrderId(u.id),
+      goodsName: '더비서 라이트 정기결제 카드 등록',
+      fake: this.nice.fake,
+    };
   }
 
-  private async saveMethod(userId: string, customerKey: string, m: BrandpayMethod, accessToken?: string) {
+  /**
+   * 결제창 returnUrl 결과로 카드 등록 마치기 (빌키확정 → bid 보관).
+   * 로그인 대신 서명한 주문번호 · 나이스 서명으로 누구의 카드인지 확인한다. 인증 뒤 10분 안에 불러야 한다.
+   */
+  async finishCard(p: NiceReturn): Promise<{ ok: true; card: { brand: string } } | { ok: false; message: string }> {
+    const fail = (message: string) => ({ ok: false as const, message });
+    if (p.authResultCode !== '0000') return fail(p.authResultMsg || '카드 등록을 마치지 못했어요.');
+    const userId = this.nice.userOfBillOrder(p.orderId ?? '');
+    if (!userId) return fail('카드 등록 시간이 지났어요. 다시 시도해 주세요.');
+    if (String(p.amount ?? '0') !== '0' || (p.isBill && p.isBill !== 'Y')) return fail('잘못된 카드 등록 요청이에요.');
+    if (!this.nice.verifyReturn(p)) return fail('카드 등록 정보를 확인하지 못했어요. 다시 시도해 주세요.');
+    const r = await this.nice.issue(p.tid ?? '').catch((e: Error) => ({ resultCode: 'ERR', resultMsg: e.message }) as NiceIssue);
+    if (r.resultCode !== '0000' || !r.bid) {
+      this.logger.warn(`빌키확정 실패 ${r.resultCode} ${r.resultMsg}`);
+      return fail(`카드를 등록하지 못했어요. ${r.resultMsg ?? ''}`.trim());
+    }
+    await this.saveMethod(userId, r.bid, r.cardName || '카드');
+    return { ok: true, card: { brand: r.cardName || '카드' } };
+  }
+
+  /** 새 빌키 보관. 전에 쓰던 빌키는 나이스에서 지운다. 결제 실패 상태였으면 새 카드로 바로 다시 결제 */
+  private async saveMethod(userId: string, bid: string, brand: string) {
     const prev = await this.prisma.billingMethod.findUnique({ where: { userId } });
-    const data = {
-      customerKey,
-      methodKeyEnc: encryptField(m.methodKey),
-      brand: m.brand,
-      last4: m.last4,
-      ...(accessToken ? { accessTokenEnc: encryptField(accessToken) } : {}),
-    };
+    const data = { provider: 'nicepay', customerKey: userId, methodKeyEnc: encryptField(bid), accessTokenEnc: null, brand, last4: '****' };
     await this.prisma.billingMethod.upsert({ where: { userId }, create: { userId, ...data }, update: data });
-    if (decryptField(prev?.methodKeyEnc) !== m.methodKey)
-      await this.audit.log({ actorId: userId, action: 'billing.method', target: 'User', targetId: userId, diff: { brand: m.brand, last4: m.last4 } });
-    // 결제 실패 상태였으면 새 수단으로 바로 다시
+    await this.expireOld(prev);
+    await this.audit.log({ actorId: userId, action: 'billing.method', target: 'User', targetId: userId, diff: { provider: 'nicepay', brand } });
     const s = await this.account.sub(userId);
     if (s.status === 'past_due') await this.renewOne(s);
+  }
+
+  private async expireOld(prev: { provider: string; methodKeyEnc: string | null } | null) {
+    const old = prev?.provider === 'nicepay' ? decryptField(prev.methodKeyEnc) : null;
+    if (old)
+      await this.nice.expire(old, orderId()).catch((e: Error) => this.logger.warn(`옛 빌키 삭제 실패: ${e.message}`));
+  }
+
+  /** 카드 지우기. 구독이 이어지는 중이면 막는다 (다음 결제가 실패하므로 해지 먼저) */
+  async removeCard(u: AuthUser) {
+    const s = await this.account.sub(u.id);
+    if ((s.status === 'active' || s.status === 'past_due') && !s.cancelAtPeriodEnd)
+      throw new BadRequestException('구독 중에는 카드를 지울 수 없어요. 카드를 바꾸거나 먼저 해지해 주세요.');
+    const prev = await this.prisma.billingMethod.findUnique({ where: { userId: u.id } });
+    if (prev) {
+      await this.prisma.billingMethod.delete({ where: { userId: u.id } });
+      await this.expireOld(prev);
+      await this.audit.log({ actorId: u.id, action: 'billing.method.remove', target: 'User', targetId: u.id });
+    }
+    return this.account.subscriptionView(u.id);
   }
 
   /** 결제 한 번. 성공하면 Payment(paid), 실패하면 Payment(failed) 를 남기고 false */
   private async pay(userId: string, plan: PlanKey, cycle: Cycle, amount: number, name: string) {
     const bm = await this.prisma.billingMethod.findUnique({ where: { userId } });
-    const methodKey = decryptField(bm?.methodKeyEnc);
-    if (!bm || !methodKey) return { ok: false as const, reason: '결제수단이 없어요.' };
+    const bid = bm?.provider === 'nicepay' ? decryptField(bm.methodKeyEnc) : null;
+    if (!bm || !bid) return { ok: false as const, reason: '등록된 카드가 없어요. 카드를 다시 등록해 주세요.' };
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
     const oid = orderId();
     try {
-      const r = await this.toss.charge({ customerKey: bm.customerKey, methodKey, amount, orderId: oid, orderName: name });
-      const ok = r.status === 'DONE';
+      const r = await this.nice.charge({ bid, orderId: oid, amount, goodsName: name, buyerName: user?.name, buyerEmail: user?.email });
+      const ok = r.resultCode === '0000' && r.status === 'paid' && r.amount === amount;
       await this.prisma.payment.create({
         data: {
           userId,
           orderId: oid,
-          paymentKey: r.paymentKey,
+          paymentKey: r.tid || null,
           amount,
           plan,
           cycle,
           status: ok ? 'paid' : 'failed',
-          reason: ok ? null : (r.failure?.message ?? r.status),
-          receiptUrl: r.receipt?.url ?? null,
+          reason: ok ? null : `${r.resultMsg ?? r.status} (${r.resultCode})`.slice(0, 300),
+          receiptUrl: r.receiptUrl ?? null,
         },
       });
-      return ok ? { ok: true as const } : { ok: false as const, reason: r.failure?.message ?? '결제가 승인되지 않았어요.' };
+      const l4 = last4Of(r.card?.cardNum);
+      if (ok && l4 && l4 !== bm.last4)
+        await this.prisma.billingMethod.update({ where: { userId }, data: { last4: l4, ...(r.card?.cardName ? { brand: r.card.cardName } : {}) } });
+      return ok ? { ok: true as const } : { ok: false as const, reason: r.resultMsg || '결제가 승인되지 않았어요.' };
     } catch (e) {
+      // 승인됐는지 모르면(연결 끊김 · 시간 초과) 망취소로 되돌리고 실패로 남긴다 → 다음 재시도 때 다시
+      if (e instanceof NiceUnknownError)
+        await this.nice.netCancel(oid).catch((x: Error) => this.logger.error(`망취소 실패 ${oid}: ${x.message}`));
       const reason = (e as Error).message.slice(0, 300);
       await this.prisma.payment.create({ data: { userId, orderId: oid, amount, plan, cycle, status: 'failed', reason } });
-      return { ok: false as const, reason };
+      return { ok: false as const, reason: '결제사 연결이 원활하지 않아요. 잠시 후 다시 시도해 주세요.' };
     }
   }
 
@@ -186,28 +215,22 @@ export class BillingService {
     return L.map(paymentView);
   }
 
-  /** 토스 웹훅: 본문을 믿지 않고 paymentKey 로 다시 조회해 맞춘다 */
-  async webhook(body: { eventType?: string; data?: { paymentKey?: string; orderId?: string; customerKey?: string; status?: string } }) {
-    // 브랜드페이 METHOD_UPDATED · CUSTOMER_STATUS_CHANGED: { customerKey, methodKey?, status } → 토스에 다시 물어 결제수단을 맞춘다
-    const ck = body?.data?.customerKey;
-    if (ck && !body.data?.paymentKey) {
-      const bm = await this.prisma.billingMethod.findFirst({ where: { customerKey: ck } });
-      if (bm) await this.syncBrandpay(bm.userId).catch((e: Error) => this.logger.warn(`브랜드페이 웹훅 맞추기 실패: ${e.message}`));
-      await this.audit.log({ action: 'billing.webhook', target: 'User', targetId: bm?.userId ?? ck, diff: { eventType: body.eventType, status: body.data?.status } });
-      return { ok: true };
+  /**
+   * 나이스 웹훅 (결제 · 취소 때). 서명 hex(sha256(tid + amount + ediDate + SecretKey)) 을 확인하고,
+   * 우리 주문번호(Payment.orderId)가 있는 것만 상태를 맞춘다. 응답은 text/html "OK" (컨트롤러)
+   */
+  async webhook(b: { resultCode?: string; tid?: string; orderId?: string; amount?: number; ediDate?: string; signature?: string; status?: string; receiptUrl?: string }) {
+    if (!b?.orderId || !b.tid) return;
+    if (!this.nice.verifyPayment(b)) {
+      this.logger.warn(`나이스 웹훅 서명 불일치 ${b.orderId}`);
+      return;
     }
-    const key = body?.data?.paymentKey;
-    if (!key || !this.toss.enabled) return { ok: true };
-    const r = await this.toss.getPayment(key).catch(() => null);
-    if (!r) return { ok: true };
-    const status = r.status === 'DONE' ? 'paid' : r.status === 'CANCELED' || r.status === 'PARTIAL_CANCELED' ? 'refunded' : r.status === 'ABORTED' || r.status === 'EXPIRED' ? 'failed' : null;
-    if (status)
-      await this.prisma.payment.updateMany({
-        where: { orderId: r.orderId },
-        data: { status, paymentKey: r.paymentKey, receiptUrl: r.receipt?.url ?? undefined },
-      });
-    await this.audit.log({ action: 'billing.webhook', target: 'Payment', targetId: r.orderId, diff: { eventType: body.eventType, status: r.status } });
-    return { ok: true };
+    const p = await this.prisma.payment.findUnique({ where: { orderId: b.orderId } });
+    if (!p) return;
+    const status = b.status === 'paid' ? 'paid' : b.status === 'cancelled' || b.status === 'partialCancelled' ? 'refunded' : b.status === 'failed' ? 'failed' : null;
+    if (status && (status !== 'paid' || p.amount === b.amount))
+      await this.prisma.payment.update({ where: { id: p.id }, data: { status, paymentKey: b.tid, receiptUrl: b.receiptUrl ?? undefined } });
+    await this.audit.log({ action: 'billing.webhook', target: 'Payment', targetId: b.orderId, diff: { status: b.status, resultCode: b.resultCode } });
   }
 
   // ───────── 매일 09시 루틴

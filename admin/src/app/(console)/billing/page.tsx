@@ -32,7 +32,7 @@ export default function BillingPage() {
 
   return (
     <>
-      <PageTitle title="구독 · 결제" desc="토스 브랜드페이 정기 결제" />
+      <PageTitle title="구독 · 결제" desc="나이스페이먼츠 카드 정기결제" />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="이번 달 결제" value={wonShort(paid)} unit="원" />
         <StatTile label="이번 달 건수" value={thisMonth.length} unit="건" />

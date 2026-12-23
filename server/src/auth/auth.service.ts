@@ -6,6 +6,8 @@ import { AccountService } from '../core/account.service';
 import { AuditService } from '../core/audit.service';
 import { ConnectionOps } from '../core/connection-ops.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { NiceClient } from '../billing/nice.client';
+import { decryptField } from '../common/crypto';
 import { appleProfile, kakaoProfile, kakaoUnlink, naverProfile, type SocialProfile } from './oauth-providers';
 import type { JwtPayload } from './auth.types';
 import { googleProfile, operatorAllowed, type GoogleProfile } from './google-login';
@@ -169,6 +171,10 @@ export class AuthService {
     const kakao = kakaoIds.length ? await Promise.all(kakaoIds.map((id) => kakaoUnlink(id))) : null;
     // 같은 카카오 · 네이버로 다시 가입하면 새 사장님이 되도록 로그인 수단을 지운다
     await this.prisma.account.deleteMany({ where: { userId } });
+    // 나이스 빌키도 지운다 (실패해도 탈퇴는 계속)
+    const bm = await this.prisma.billingMethod.findUnique({ where: { userId } });
+    const bid = bm?.provider === 'nicepay' ? decryptField(bm.methodKeyEnc) : null;
+    if (bid) await new NiceClient().expire(bid, `del_${Date.now()}_${userId.slice(-8)}`).catch(() => undefined);
     await this.prisma.billingMethod.deleteMany({ where: { userId } });
     await this.prisma.pushToken.deleteMany({ where: { userId } });
     await this.prisma.user.update({

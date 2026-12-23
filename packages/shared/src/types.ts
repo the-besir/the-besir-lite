@@ -34,7 +34,7 @@ export interface Me {
 export type SetupChannel = 'none' | 'connecting' | 'action' | 'connected';
 
 export interface SetupState {
-  /** 토스 브랜드페이에 카드를 등록했는지 */
+  /** 정기결제 카드(나이스페이먼츠)를 등록했는지 */
   card: boolean;
   naver: SetupChannel;
   ig: SetupChannel;

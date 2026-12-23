@@ -2,47 +2,56 @@
 
 import { planOf, PLANS, won } from '@lite/shared';
 import { Badge, Button, Card, useToast } from '@lite/ui';
-import { CreditCard, ExternalLink, Plus, Settings2 } from 'lucide-react';
+import { CreditCard, ExternalLink, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { PageHeader } from '@/components/shell';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
-import { addPaymentMethod, brandpayEnabled, openPaymentSettings } from '@/lib/brandpay';
+import { billingReady, registerCard, useCardReturn } from '@/lib/nicepay';
 import { useBridge } from '@/lib/bridge';
 import { invalidate, useQuery } from '@/lib/query';
 
 /**
- * 결제수단 (토스페이먼츠 브랜드페이) · 결제 내역.
- * 등록 · 관리 창은 토스가 띄우고, 창을 닫으면 서버가 브랜드페이에 등록된 수단을 다시 읽는다(syncBrandpay).
+ * 결제수단 (나이스페이먼츠 정기결제 카드) · 결제 내역.
+ * 카드 등록 · 바꾸기는 나이스 결제창에서 하고, 끝나면 이 화면으로 ?card=ok 로 돌아온다 (lib/nicepay.ts).
  */
 export default function BillingPage() {
   const { me, refresh } = useApp();
   const toast = useToast();
   const bridge = useBridge();
-  const [busy, setBusy] = useState<'add' | 'manage' | null>(null);
+  const [busy, setBusy] = useState<'add' | 'remove' | null>(null);
   const subQ = useQuery('subscription', () => api.subscription());
   const sub = subQ.data ?? me?.subscription;
   const pays = useQuery('payments', () => api.payments());
   // 앱 심사(App Store 3.1.1 · Play 결제 정책): 앱 안에서는 결제수단 등록 · 바깥 결제 안내를 하지 않는다
   const inApp = bridge?.isApp;
-  const ready = useQuery('brandpay-key', () => brandpayEnabled()).data ?? false;
+  const ready = useQuery('billing-ready', () => billingReady()).data ?? false;
 
-  async function run(kind: 'add' | 'manage') {
-    if (!me) return;
-    setBusy(kind);
+  useCardReturn((ok, msg) => {
+    invalidate('subscription');
+    refresh();
+    toast(ok ? '카드를 등록했어요' : msg || '카드를 등록하지 못했어요', { tone: ok ? 'ok' : 'bad' });
+  });
+
+  async function add() {
+    setBusy('add');
     try {
-      if (kind === 'add') await addPaymentMethod(me.id);
-      else await openPaymentSettings(me.id);
+      await registerCard('/settings/billing');
     } catch (e) {
-      // 창을 그냥 닫아도 오류로 온다. 등록 · 변경이 됐을 수 있으니 아래에서 다시 읽는다
       const msg = (e as Error).message;
       if (msg && !/취소|cancel|close/i.test(msg)) toast(msg, { tone: 'bad' });
+      setBusy(null);
     }
+  }
+
+  async function remove() {
+    if (!confirm('등록한 카드를 지울까요?')) return;
+    setBusy('remove');
     try {
-      const fresh = await api.syncBrandpay();
+      await api.removeCard();
       invalidate('subscription');
       refresh();
-      if (kind === 'add' && fresh.card) toast('결제수단을 등록했어요', { tone: 'ok' });
+      toast('카드를 지웠어요', { tone: 'ok' });
     } catch (e) {
       toast((e as Error).message, { tone: 'bad' });
     } finally {
@@ -50,11 +59,13 @@ export default function BillingPage() {
     }
   }
 
+  const keeps = sub && (sub.status === 'active' || sub.status === 'past_due') && !sub.cancelAtPeriodEnd;
+
   if (!sub) return null;
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="결제수단" sub="토스페이먼츠 브랜드페이로 등록한 카드 · 계좌로 정기결제해요" back="/settings" />
+      <PageHeader title="결제수단" sub="등록한 카드로 매달(연간은 매년) 자동결제해요" back="/settings" />
 
       <Card className="p-5 lg:p-6">
         {sub.card ? (
@@ -64,7 +75,7 @@ export default function BillingPage() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-[16px] font-bold">{sub.card.brand}</p>
-              <p className="text-[13px] text-ink-3 tabular">•••• {sub.card.last4}</p>
+              {sub.card.last4 !== '****' && <p className="text-[13px] text-ink-3 tabular">•••• {sub.card.last4}</p>}
             </div>
             {sub.status === 'past_due' ? <Badge tone="bad">결제 실패</Badge> : <Badge tone="ok">사용 중</Badge>}
           </div>
@@ -76,32 +87,27 @@ export default function BillingPage() {
         )}
 
         {sub.status === 'past_due' && (
-          <p className="mt-4 rounded-xl bg-bad-soft px-4 py-3 text-sm text-bad">지난 결제가 실패했어요. 결제수단을 바꾸면 바로 다시 결제해요.</p>
+          <p className="mt-4 rounded-xl bg-bad-soft px-4 py-3 text-sm text-bad">지난 결제가 실패했어요. 카드를 바꾸면 바로 다시 결제해요.</p>
         )}
 
         {inApp ? null : !ready ? (
           <p className="mt-5 border-t border-line pt-4 text-sm text-ink-3">결제 준비 중이에요. 잠시 후 다시 들러 주세요.</p>
         ) : (
           <div className="mt-5 flex flex-col gap-2 border-t border-line pt-4 sm:flex-row">
-            {sub.card ? (
-              <Button variant="secondary" className="flex-1" loading={busy === 'manage'} disabled={!!busy} onClick={() => run('manage')}>
-                <Settings2 className="size-4" /> 결제수단 바꾸기 · 관리
-              </Button>
-            ) : (
-              <Button className="flex-1" loading={busy === 'add'} disabled={!!busy} onClick={() => run('add')}>
-                <Plus className="size-4" /> 결제수단 등록
-              </Button>
-            )}
-            {sub.card && (
-              <Button variant="outline" className="flex-1" loading={busy === 'add'} disabled={!!busy} onClick={() => run('add')}>
-                <Plus className="size-4" /> 새 카드 · 계좌 추가
+            <Button className="flex-1" variant={sub.card ? 'secondary' : undefined} loading={busy === 'add'} disabled={!!busy} onClick={add}>
+              {sub.card ? <RefreshCw className="size-4" /> : <Plus className="size-4" />} {sub.card ? '카드 바꾸기' : '카드 등록'}
+            </Button>
+            {sub.card && !keeps && (
+              <Button variant="outline" className="flex-1" loading={busy === 'remove'} disabled={!!busy} onClick={remove}>
+                <Trash2 className="size-4" /> 카드 지우기
               </Button>
             )}
           </div>
         )}
         {!inApp && ready && (
           <p className="mt-3 text-xs leading-relaxed text-ink-3">
-            결제 관리에서 기본 결제수단 바꾸기 · 지우기, 결제 비밀번호 바꾸기, 브랜드페이 탈퇴를 할 수 있어요. 결제수단을 모두 지우면 다음 정기결제가 실패해요.
+            카드는 나이스페이먼츠 결제창에서 등록하고, 카드 번호는 저희가 보관하지 않아요. 새 카드를 등록하면 전에 쓰던 카드는 지워져요.
+            {keeps ? ' 구독 중에는 카드를 지울 수 없어요. 바꾸거나 먼저 해지해 주세요.' : ''}
           </p>
         )}
       </Card>

@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { Prisma, Role, User } from '@prisma/client';
-import { CONSENT_VERSION, SIGNUP_TERM_TAGS, TRIAL_DAYS, type ConsentKind } from '@lite/shared';
+import { CONSENT_VERSION, REQUIRED_CONSENTS, SIGNUP_TERM_TAGS, TRIAL_DAYS, type ConsentKind, type ProfileInput } from '@lite/shared';
 import { devAuth } from '../common/env';
 import { J } from '../prisma/json';
 import { DEFAULT_TONE } from '../views/views';
@@ -69,7 +69,8 @@ export class AuthService {
 
   /**
    * 확인된 소셜 프로필 → 사장님 (시험에서도 쓴다).
-   * 1) 이 로그인 수단이 묶인 사람 2) 확인된 연락처가 같은 사람에 새 로그인 수단을 붙임 3) 새 사장님
+   * 1) 이 로그인 수단이 묶인 사람 2) 확인된 연락처(전화번호 · 이메일)가 같은 사람에 새 로그인 수단을 붙임 3) 새 사장님
+   * 카카오 · 네이버 · 애플 어느 것으로 들어와도 연락처가 같으면 사장님(users)은 한 명이다.
    */
   async loginWith(p: SocialProfile) {
     const provider = p.provider;
@@ -80,14 +81,22 @@ export class AuthService {
     if (u?.deletedAt) throw new ForbiddenException('탈퇴한 계정이에요. 고객센터로 문의해 주세요.');
     let isNew = false;
     let linked = false;
-    // 2) 처음 쓰는 로그인 수단: 카카오 · 네이버가 확인해 준 연락처가 같은 사장님이 있으면 그 사람에 붙인다.
-    //    직접 입력한 번호(phoneVerified=false)와는 합치지 않는다 (남의 번호를 적어 두고 계정을 가로채는 것을 막는다)
-    if (!u && p.phone) {
+    // 2) 처음 쓰는 로그인 수단: 카카오 · 네이버 · 애플이 확인해 준 연락처가 같은 사장님이 있으면 그 사람에 붙인다.
+    //    전화번호는 직접 입력한 번호(phoneVerified=false)와는 합치지 않는다 (남의 번호를 적어 두고 계정을 가로채는 것을 막는다).
+    //    이메일은 로그인 공급자가 준 것만 저장되므로(직접 고칠 수 없음) 그대로 비교한다
+    let linkedBy: 'phone' | 'email' | null = null;
+    if (!u && (p.phone || p.email)) {
+      const or: Prisma.UserWhereInput[] = [];
+      if (p.phone) or.push({ phone: p.phone, phoneVerified: true });
+      if (p.email) or.push({ email: { equals: p.email, mode: 'insensitive' } });
       u = await this.prisma.user.findFirst({
-        where: { role: 'OWNER', deletedAt: null, phone: p.phone, phoneVerified: true },
+        where: { role: 'OWNER', deletedAt: null, OR: or },
         orderBy: { createdAt: 'asc' },
       });
-      if (u) linked = true;
+      if (u) {
+        linked = true;
+        linkedBy = p.phone && u.phone === p.phone && u.phoneVerified ? 'phone' : 'email';
+      }
     }
     if (u) {
       if (acc) await this.prisma.account.update({ where: { id: acc.id }, data: { lastLoginAt: new Date(), email: p.email ?? acc.email, phone: p.phone ?? acc.phone } });
@@ -102,7 +111,7 @@ export class AuthService {
       if (!u.email && p.email) fill.email = p.email;
       if ((!u.name?.trim() || u.name === '사장님') && p.name) fill.name = p.name;
       if (Object.keys(fill).length) u = await this.prisma.user.update({ where: { id: u.id }, data: fill });
-      if (linked) await this.audit.log({ actorId: u.id, action: 'user.link', target: 'User', targetId: u.id, diff: { provider, by: 'phone' } });
+      if (linked) await this.audit.log({ actorId: u.id, action: 'user.link', target: 'User', targetId: u.id, diff: { provider, by: linkedBy } });
     } else {
       // 3) 새 사장님
       u = await this.createOwner(
@@ -117,11 +126,26 @@ export class AuthService {
   }
 
   /**
-   * 카카오 · 네이버 간편가입 동의 화면에서 동의한 약관을 동의 항목으로 남긴다.
-   * 아직 동의 기록이 없거나 미동의인 것만 동의로 바꾼다 (이미 동의한 것은 그대로).
+   * 가입 정보 화면 저장. 필수 약관 동의 기록이 없으면(애플 · 아이디 로그인, 카카오 · 네이버 약관 조회 실패) 여기서 받는다.
    */
-  private async saveSignupTerms(userId: string, provider: Provider, tags: string[]) {
-    const kinds = [...new Set(tags.map((t) => SIGNUP_TERM_TAGS[t]).filter((k): k is ConsentKind => !!k))];
+  async saveProfile(userId: string, d: ProfileInput) {
+    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, role: true, email: true } });
+    if (!(await this.account.termsAgreed(u))) {
+      if (!d.agreeTerms) throw new BadRequestException('필수 약관에 동의해 주세요.');
+      await this.saveConsents(userId, 'signup', [...REQUIRED_CONSENTS], { age14: true });
+    }
+    if (d.marketing !== undefined) {
+      await this.prisma.consent.upsert({
+        where: { userId_kind: { userId, kind: 'marketing' } },
+        create: { userId, kind: 'marketing', agreed: d.marketing, version: CONSENT_VERSION },
+        update: { agreed: d.marketing, version: CONSENT_VERSION },
+      });
+    }
+    return this.account.updateProfile(userId, { name: d.name, gender: d.gender, ageRange: d.ageRange, phone: d.phone });
+  }
+
+  /** 동의 항목을 동의로 남긴다. 이미 동의한 것은 그대로 */
+  private async saveConsents(userId: string, via: string, kinds: ConsentKind[], extra: Record<string, unknown> = {}) {
     const cur = kinds.length ? await this.prisma.consent.findMany({ where: { userId, kind: { in: kinds } } }) : [];
     const todo = kinds.filter((k) => !cur.some((c) => c.kind === k && c.agreed));
     for (const kind of todo)
@@ -130,15 +154,19 @@ export class AuthService {
         create: { userId, kind, agreed: true, version: CONSENT_VERSION },
         update: { agreed: true, version: CONSENT_VERSION },
       });
-    if (todo.length || tags.includes('user_age_check'))
-      await this.audit.log({
-        actorId: userId,
-        action: 'consent.agree',
-        target: 'User',
-        targetId: userId,
-        diff: { via: provider, kinds: todo, tags, version: CONSENT_VERSION },
-      });
+    if (todo.length || Object.keys(extra).length)
+      await this.audit.log({ actorId: userId, action: 'consent.agree', target: 'User', targetId: userId, diff: { via, kinds: todo, version: CONSENT_VERSION, ...extra } });
   }
+
+  /**
+   * 카카오 · 네이버 간편가입 동의 화면에서 동의한 약관을 동의 항목으로 남긴다.
+   * 아직 동의 기록이 없거나 미동의인 것만 동의로 바꾼다 (이미 동의한 것은 그대로).
+   */
+  private async saveSignupTerms(userId: string, provider: Provider, tags: string[]) {
+    const kinds = [...new Set(tags.map((t) => SIGNUP_TERM_TAGS[t]).filter((k): k is ConsentKind => !!k))];
+    await this.saveConsents(userId, provider, kinds, tags.includes('user_age_check') ? { tags, age14: true } : {});
+  }
+
 
   /**
    * 운영자 콘솔 구글 로그인. 사장님 계정은 만들지 않는다.

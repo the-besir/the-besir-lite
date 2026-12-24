@@ -8,6 +8,9 @@ export const CONSENTS = {
 
 export type ConsentKind = keyof typeof CONSENTS;
 
+/** 가입할 때 꼭 받아야 하는 동의 (카카오 · 네이버는 로그인 동의 화면에서, 애플 등은 가입 정보 화면에서) */
+export const REQUIRED_CONSENTS = (Object.keys(CONSENTS) as ConsentKind[]).filter((k) => CONSENTS[k].required);
+
 /**
  * 카카오 · 네이버 간편가입(로그인 동의 화면에서 약관 동의)에 등록한 약관 태그 → 동의 항목.
  * 카카오 디벨로퍼스 › 간편가입, 네이버 개발자센터 › 약관 동의에 같은 태그 · 같은 주소로 등록해 두었다 (2026-12-24).

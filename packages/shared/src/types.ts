@@ -25,6 +25,8 @@ export interface Me {
   logins: LoginProvider[];
   /** 이름 · 성별 · 연령대 · 연락처를 다 받았는지 (아니면 가입 정보 화면부터) */
   profileComplete: boolean;
+  /** 필수 약관(이용약관 · 개인정보 수집 및 이용 · 제3자 제공)에 모두 동의했는지 (아니면 가입 정보 화면에서 받는다) */
+  termsAgreed: boolean;
   subscription: Subscription;
   /** 처음 시작 튜토리얼 (카드 → 네이버 → 인스타 → 스레드). done 전에는 홈의 안내만 쓸 수 있다 */
   setup: SetupState;
@@ -59,6 +61,10 @@ export interface ProfileInput {
   gender: Gender;
   ageRange: AgeRange;
   phone: string;
+  /** 필수 약관 · 만 14세 이상에 동의 (아직 동의 기록이 없을 때 꼭) */
+  agreeTerms?: boolean;
+  /** 마케팅 정보 수신 (선택) */
+  marketing?: boolean;
 }
 
 export type Industry = 'korean' | 'cafe' | 'bar' | 'bakery' | 'chicken' | 'pizza' | 'japanese' | 'chinese' | 'western' | 'snack' | 'etc';

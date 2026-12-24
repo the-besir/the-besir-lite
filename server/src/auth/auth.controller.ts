@@ -1,6 +1,6 @@
 import { AGE_RANGES } from '@lite/shared';
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
-import { IsEmail, IsIn, IsOptional, IsString, Length, MaxLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, Length, MaxLength } from 'class-validator';
 import { AccountService } from '../core/account.service';
 import { CurrentUser, Public } from './auth.decorators';
 import { AuthService } from './auth.service';
@@ -27,6 +27,8 @@ class ProfileDto {
   @IsIn(['M', 'F']) gender!: 'M' | 'F';
   @IsIn([...AGE_RANGES]) ageRange!: (typeof AGE_RANGES)[number];
   @IsString() @Length(9, 20) phone!: string;
+  @IsOptional() @IsBoolean() agreeTerms?: boolean;
+  @IsOptional() @IsBoolean() marketing?: boolean;
 }
 
 class DevLoginDto {
@@ -72,7 +74,7 @@ export class AuthController {
   /** 가입 정보 (소셜 로그인에서 못 받은 이름 · 성별 · 연령대 · 연락처) */
   @Put('me/profile')
   profile(@CurrentUser() u: AuthUser, @Body() d: ProfileDto) {
-    return this.account.updateProfile(u.id, d);
+    return this.auth.saveProfile(u.id, d);
   }
 
   @Delete('me')

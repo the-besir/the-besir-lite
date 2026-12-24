@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { PLANS, type AgeRange, type Gender, type LoginProvider, type Me, type PlanMeta, type ProfileInput, type SetupChannel, type SetupState, type Subscription as SubView } from '@lite/shared';
+import { PLANS, REQUIRED_CONSENTS, type AgeRange, type Gender, type LoginProvider, type Me, type PlanMeta, type ProfileInput, type SetupChannel, type SetupState, type Subscription as SubView } from '@lite/shared';
 import { phoneOf } from '../auth/oauth-providers';
 import type { Subscription } from '@prisma/client';
 import { effectivePlan } from '../billing/limits';
@@ -123,9 +123,17 @@ export class AccountService {
       ageRange: (u.ageRange as AgeRange | null) ?? null,
       logins: [...new Set(u.accounts.map((a) => a.provider))].filter((p): p is LoginProvider => p === 'kakao' || p === 'naver' || p === 'apple'),
       profileComplete: profileComplete({ ...u, providers: u.accounts.map((a) => a.provider) }),
+      termsAgreed: await this.termsAgreed(u),
       subscription: await this.subscriptionView(u.id),
       setup: await this.setup(u),
     };
+  }
+
+  /** 필수 약관에 모두 동의했는지. 운영자 · 심사 계정은 묻지 않는다 */
+  async termsAgreed(u: { id: string; role: string; email: string | null }) {
+    if (u.role !== 'OWNER' || isReviewEmail(u.email) || isMetaReviewEmail(u.email)) return true;
+    const n = await this.prisma.consent.count({ where: { userId: u.id, agreed: true, kind: { in: REQUIRED_CONSENTS } } });
+    return n >= REQUIRED_CONSENTS.length;
   }
 
   /** 가입 정보 (이름 · 성별 · 연령대 · 연락처) 저장 */

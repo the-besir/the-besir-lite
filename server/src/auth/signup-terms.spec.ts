@@ -96,3 +96,50 @@ describe('loginWith 간편가입 약관 저장', () => {
     expect(prisma.consent.findMany).not.toHaveBeenCalled();
   });
 });
+
+describe('가입 정보 화면 약관 동의 (애플 등)', () => {
+  function make(agreedKinds: string[]) {
+    const consents = agreedKinds.map((kind) => ({ kind, agreed: true }));
+    const prisma = {
+      user: { findUniqueOrThrow: jest.fn(() => Promise.resolve({ id: 'u1', role: 'OWNER', email: null })) },
+      consent: {
+        findMany: jest.fn(() => Promise.resolve(consents)),
+        upsert: jest.fn(({ create }: { create: { kind: string; agreed: boolean } }) => (consents.push(create), Promise.resolve(create))),
+      },
+    };
+    const account = {
+      termsAgreed: jest.fn(() => Promise.resolve(['terms', 'privacy', 'thirdParty'].every((k) => consents.some((c) => c.kind === k && c.agreed)))),
+      updateProfile: jest.fn(() => Promise.resolve({ id: 'u1' })),
+    };
+    const audit = { log: jest.fn(() => Promise.resolve()) };
+    const svc = new AuthService(prisma as never, {} as never, account as never, audit as never, {} as never);
+    return { svc, prisma, account, audit };
+  }
+  const base = { name: '김사장', gender: 'F' as const, ageRange: '30-39' as const, phone: '010-1111-2222' };
+
+  it('동의 기록이 없는데 동의하지 않으면 저장하지 않는다', async () => {
+    const { svc, account } = make([]);
+    await expect(svc.saveProfile('u1', base)).rejects.toMatchObject({ status: 400 });
+    expect(account.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('동의하면 필수 세 가지 + 마케팅을 남기고 만 14세는 기록에', async () => {
+    const { svc, prisma, audit } = make([]);
+    await svc.saveProfile('u1', { ...base, agreeTerms: true, marketing: false });
+    const kinds = prisma.consent.upsert.mock.calls.map((c) => (c[0] as { create: { kind: string; agreed: boolean } }).create);
+    expect(kinds).toEqual([
+      { userId: 'u1', kind: 'terms', agreed: true, version: expect.any(String) },
+      { userId: 'u1', kind: 'privacy', agreed: true, version: expect.any(String) },
+      { userId: 'u1', kind: 'thirdParty', agreed: true, version: expect.any(String) },
+      { userId: 'u1', kind: 'marketing', agreed: false, version: expect.any(String) },
+    ]);
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ diff: expect.objectContaining({ via: 'signup', age14: true }) }));
+  });
+
+  it('카카오 · 네이버에서 이미 동의했으면 약관 없이 저장된다', async () => {
+    const { svc, account, prisma } = make(['terms', 'privacy', 'thirdParty']);
+    await svc.saveProfile('u1', base);
+    expect(account.updateProfile).toHaveBeenCalled();
+    expect(prisma.consent.upsert).not.toHaveBeenCalled();
+  });
+});

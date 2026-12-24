@@ -214,7 +214,7 @@ export async function naverProfile(code: string, state: string | undefined): Pro
     provider: 'naver',
     id: r.id,
     name: r.name ?? r.nickname ?? null,
-    email: r.email ?? null,
+    email: r.email?.trim().toLowerCase() || null,
     avatarUrl: r.profile_image ?? null,
     phone: phoneOf(r.mobile),
     gender: genderOf(r.gender),
@@ -366,7 +366,8 @@ export async function appleProfile(d: {
     provider: 'apple',
     id: c.sub,
     name: appleUserName(d.user),
-    email: c.email ?? null,
+    // 애플이 확인한 이메일만 (계정 합치기에 쓴다)
+    email: c.email && (c.email_verified === true || c.email_verified === 'true') ? c.email.toLowerCase() : null,
     avatarUrl: null,
     phone: null,
     gender: null,

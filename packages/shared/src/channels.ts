@@ -44,5 +44,5 @@ export function channelsUpTo(phase: 1 | 2 | 3): ChannelMeta[] {
  * 맥미니 수집기가 매출(주문 · 정산)을 가져올 수 있는 배달앱 (2026-12-24: 배민 · 요기요 · 배달특급).
  * 이 채널은 LITE_PHASE 와 상관없이 연결할 수 있다(리뷰는 아직, 매출만). 쿠팡이츠는 사장님 포털이 자동 브라우저를 막아 아직
  */
-export const DELIVERY_SALES: ChannelKey[] = ['bm', 'ygy', 'bdtg'];
+export const DELIVERY_SALES: ChannelKey[] = ['bm', 'cpe', 'ygy', 'bdtg'];
 export const hasDeliverySales = (ch: string) => (DELIVERY_SALES as string[]).includes(ch);

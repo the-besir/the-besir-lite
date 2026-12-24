@@ -7,7 +7,8 @@
 export const SALES_YEARS = 3;
 
 /** 한 번에 읽는 날 수: 배민은 100건씩 여러 번이라 한 달, 요기요는 사이트 한도 3개월, 배달특급은 3년도 한 번에 되지만 1년 */
-export const CHUNK_DAYS: Record<string, number> = { bm: 31, ygy: 90, bdtg: 365 };
+// 쿠팡이츠는 10건씩 6초 간격이라 작업 하나(임대 10분)에 15일씩
+export const CHUNK_DAYS: Record<string, number> = { bm: 31, cpe: 15, ygy: 90, bdtg: 365 };
 
 export interface SalesState {
   /** 거꾸로 채울 다음 구간의 끝 날짜 */

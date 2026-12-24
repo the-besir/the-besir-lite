@@ -141,9 +141,9 @@ function Login() {
           </div>
         </div>
         <p className="py-6 text-center text-xs leading-relaxed text-ink-3">
-          시작하면 <a href="/terms" className="underline">이용약관</a>과 <a href="/privacy" className="underline">개인정보 처리방침</a>에 동의하게 돼요.
+          카카오 · 네이버로 시작하면 로그인 화면에서 <a href="/terms" className="underline">이용약관</a> · <a href="/privacy" className="underline">개인정보 수집 및 이용</a> · <a href="/third-party" className="underline">제3자 제공</a> 동의를 함께 받아요 (만 14세 이상).
           <br />
-          <a href="/refund" className="underline">환불 정책</a> · <a href="/third-party" className="underline">개인정보 제3자 제공</a>
+          <a href="/refund" className="underline">환불 정책</a>
         </p>
         <CompanyFooter className="border-t border-line pt-4 pb-6 text-[11px] leading-relaxed text-ink-3" />
       </div>

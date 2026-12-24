@@ -14,6 +14,8 @@ export interface SocialProfile {
   phone: string | null;
   gender: Gender | null;
   ageRange: AgeRange | null;
+  /** 간편가입 동의 화면에서 동의한 약관 태그 (service_terms · privacy · third_party · user_age_check). 조회 못 하면 없음 */
+  agreedTerms?: string[];
 }
 
 /** 성별: 네이버 M · F · U, 카카오 male · female */
@@ -102,7 +104,53 @@ export async function kakaoProfile(code: string, redirectUri: string): Promise<S
   }).catch((e: Error) => {
     throw new BadRequestException(`카카오 사용자 정보를 받지 못했어요. ${e.message}`);
   });
-  return kakaoToProfile(me);
+  const agreedTerms = await kakaoAgreedTerms(tk.access_token);
+  return { ...kakaoToProfile(me), ...(agreedTerms ? { agreedTerms } : {}) };
+}
+
+/**
+ * 동의한 약관 태그 목록에서 태그만 뽑는다. 응답 모양이 달라도 읽는다:
+ * 카카오 v2 { service_terms: [{ tag, agreed }] }, 카카오 v1 { allowed_service_terms: [{ tag }] },
+ * 네이버 { agreementInfos: [{ termCode }] }. agreed 가 false 인 것은 뺀다
+ */
+export function agreedTagsOf(body: unknown): string[] {
+  const o = (body ?? {}) as Record<string, unknown>;
+  const list = [o.service_terms, o.allowed_service_terms, o.agreementInfos, o.agreements].find(Array.isArray) as
+    | Record<string, unknown>[]
+    | undefined;
+  if (!list) return [];
+  const tags = list
+    .filter((t) => t && t.agreed !== false)
+    .map((t) => t.tag ?? t.termCode ?? t.term_code ?? t.code)
+    .filter((t): t is string => typeof t === 'string' && !!t.trim())
+    .map((t) => t.trim());
+  return [...new Set(tags)];
+}
+
+/** 카카오 간편가입: 동의한 약관 태그. 실패하면 null (로그인은 막지 않는다) */
+export async function kakaoAgreedTerms(accessToken: string): Promise<string[] | null> {
+  try {
+    const r = await fetchJson<unknown>('https://kapi.kakao.com/v2/user/service_terms', {
+      headers: { authorization: `Bearer ${accessToken}` },
+      label: '카카오 약관',
+    });
+    return agreedTagsOf(r);
+  } catch {
+    return null;
+  }
+}
+
+/** 네이버 약관 동의: 동의한 약관 코드. 실패하면 null (로그인은 막지 않는다) */
+export async function naverAgreedTerms(accessToken: string): Promise<string[] | null> {
+  try {
+    const r = await fetchJson<unknown>('https://openapi.naver.com/v1/nid/agreement', {
+      headers: { authorization: `Bearer ${accessToken}` },
+      label: '네이버 약관',
+    });
+    return agreedTagsOf(r);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -160,7 +208,9 @@ export async function naverProfile(code: string, state: string | undefined): Pro
   });
   const r = me.response;
   if (!r?.id) throw new BadRequestException('네이버 프로필을 받지 못했어요.');
+  const agreedTerms = await naverAgreedTerms(tk.access_token);
   return {
+    ...(agreedTerms ? { agreedTerms } : {}),
     provider: 'naver',
     id: r.id,
     name: r.name ?? r.nickname ?? null,

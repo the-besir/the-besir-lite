@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { Prisma, Role, User } from '@prisma/client';
-import { TRIAL_DAYS } from '@lite/shared';
+import { CONSENT_VERSION, SIGNUP_TERM_TAGS, TRIAL_DAYS, type ConsentKind } from '@lite/shared';
 import { devAuth } from '../common/env';
 import { J } from '../prisma/json';
 import { DEFAULT_TONE } from '../views/views';
@@ -112,7 +112,32 @@ export class AuthService {
       isNew = true;
       await this.audit.log({ actorId: u.id, action: 'user.signup', target: 'User', targetId: u.id, diff: { provider } });
     }
+    if (p.agreedTerms?.length) await this.saveSignupTerms(u.id, provider, p.agreedTerms);
     return { token: this.token(u), me: await this.account.me(u.id), isNew, linked };
+  }
+
+  /**
+   * 카카오 · 네이버 간편가입 동의 화면에서 동의한 약관을 동의 항목으로 남긴다.
+   * 아직 동의 기록이 없거나 미동의인 것만 동의로 바꾼다 (이미 동의한 것은 그대로).
+   */
+  private async saveSignupTerms(userId: string, provider: Provider, tags: string[]) {
+    const kinds = [...new Set(tags.map((t) => SIGNUP_TERM_TAGS[t]).filter((k): k is ConsentKind => !!k))];
+    const cur = kinds.length ? await this.prisma.consent.findMany({ where: { userId, kind: { in: kinds } } }) : [];
+    const todo = kinds.filter((k) => !cur.some((c) => c.kind === k && c.agreed));
+    for (const kind of todo)
+      await this.prisma.consent.upsert({
+        where: { userId_kind: { userId, kind } },
+        create: { userId, kind, agreed: true, version: CONSENT_VERSION },
+        update: { agreed: true, version: CONSENT_VERSION },
+      });
+    if (todo.length || tags.includes('user_age_check'))
+      await this.audit.log({
+        actorId: userId,
+        action: 'consent.agree',
+        target: 'User',
+        targetId: userId,
+        diff: { via: provider, kinds: todo, tags, version: CONSENT_VERSION },
+      });
   }
 
   /**

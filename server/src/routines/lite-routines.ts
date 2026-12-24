@@ -17,6 +17,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { PostsService } from '../posts/posts.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { toneOf } from '../views/views';
+import { SalesService } from '../sales/sales.service';
 import { RoutinesService } from './routines.service';
 
 const DAY = 86_400_000;
@@ -41,10 +42,14 @@ export class LiteRoutines implements OnModuleInit {
     private readonly inbox: InboxService,
     private readonly billing: BillingService,
     private readonly notes: NotificationsService,
+    private readonly sales: SalesService,
   ) {}
 
   onModuleInit() {
     this.r.define({ key: 'collect.schedule', schedule: '*/10 * * * *', run: () => this.collect() });
+    // 배달앱 매출: 10분마다 어제 ~ 오늘 + 3년 채우기 이어 가기, 매일 새벽 지난 주 다시 읽기(정산 반영)
+    this.r.define({ key: 'sales.collect', schedule: '*/10 * * * *', run: () => this.sales.schedule() });
+    this.r.define({ key: 'sales.recheck', schedule: '40 4 * * *', run: () => this.sales.recheck() });
     this.r.define({ key: 'collect.public', schedule: '0 6 * * *', run: () => this.publicStats() });
     this.r.define({ key: 'sns.replies', schedule: '* * * * *', run: () => this.sns.postQueued() });
     this.r.define({ key: 'posts.publish', schedule: '* * * * *', run: () => this.posts.publishDue() });

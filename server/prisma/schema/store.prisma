@@ -18,6 +18,8 @@ model Store {
   posts       Post[]
   metrics     MetricDaily[]
   reports     Report[]
+  salesOrders SalesOrder[]
+  salesDaily  SalesDaily[]
 
   @@index([ownerId])
 }
@@ -57,6 +59,8 @@ model Connection {
   lastSyncAt      DateTime?
   /// 다음 수집 시각 (요금제 collectEveryMin)
   nextCollectAt   DateTime?
+  /// 배달앱 매출 수집 상태 { backTo, floor, doneAt, lastAt, orders } (backTo: 거꾸로 채울 다음 구간의 끝 날짜)
+  salesState      Json?
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 

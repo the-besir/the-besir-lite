@@ -4,7 +4,7 @@ import type { ChannelKey } from '@lite/shared';
  * 작업 종류 (docs/PLAN.md 8.4 · 9.1).
  * 브라우저 작업은 맥미니 수집기가, ai.* 는 맥미니 구독 AI(또는 AI_VIA 가 local 이 아니면 서버)가 처리한다.
  */
-export const DELIVERY = ['bm', 'cpe', 'ygy', 'ddg'] as const;
+export const DELIVERY = ['bm', 'cpe', 'ygy', 'bdtg', 'ddg'] as const;
 export type DeliveryChannel = (typeof DELIVERY)[number];
 
 export const BROWSER_KINDS = [

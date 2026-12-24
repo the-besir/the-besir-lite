@@ -23,6 +23,8 @@ import { PostsService } from './posts/posts.service';
 import { VideoRenderer } from './posts/video-render';
 import { LiteRoutines } from './routines/lite-routines';
 import { RoutinesService } from './routines/routines.service';
+import { SalesController } from './sales/sales.controller';
+import { SalesService } from './sales/sales.service';
 import { HomeService } from './stores/home.service';
 import { NaverPlacesService } from './stores/naver-places';
 import { StoresController } from './stores/stores.controller';
@@ -46,6 +48,7 @@ import { TemplatesService } from './templates/templates.service';
     AdminController,
     TemplatesController,
     AdminTemplatesController,
+    SalesController,
   ],
   providers: [
     StoresService,
@@ -66,6 +69,7 @@ import { TemplatesService } from './templates/templates.service';
     RoutinesService,
     LiteRoutines,
     TemplatesService,
+    SalesService,
   ],
 })
 export class FeaturesModule {}

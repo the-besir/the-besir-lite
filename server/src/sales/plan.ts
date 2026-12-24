@@ -1,0 +1,58 @@
+/**
+ * 배달앱 매출 수집 계획 (순수 함수).
+ * - 실시간: 10분마다 어제 ~ 오늘 (늦게 바뀌는 주문 상태 · 다음 날 나오는 배민 정산까지)
+ * - 최근 다시 읽기: 매일 새벽 8일 전 ~ 2일 전 (정산 · 부분 취소 반영)
+ * - 채우기: 연결하면 3년 전까지 거꾸로(최근 것 먼저) 채널마다 정한 크기로 끊어 하나씩. 끝나면 다음 구간을 바로 쌓는다
+ */
+export const SALES_YEARS = 3;
+
+/** 한 번에 읽는 날 수: 배민은 100건씩 여러 번이라 한 달, 요기요는 사이트 한도 3개월, 배달특급은 3년도 한 번에 되지만 1년 */
+export const CHUNK_DAYS: Record<string, number> = { bm: 31, ygy: 90, bdtg: 365 };
+
+export interface SalesState {
+  /** 거꾸로 채울 다음 구간의 끝 날짜 */
+  backTo: string;
+  /** 여기까지 채우면 끝 (연결한 날의 3년 전) */
+  floor: string;
+  doneAt?: string | null;
+  /** 마지막으로 매출을 받은 시각 · 그때 주문 수 */
+  lastAt?: string | null;
+  orders?: number;
+}
+
+export const addDays = (ymd: string, n: number) => {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+/** 연결했을 때: 실시간이 어제 · 오늘을 맡으니 채우기는 그저께부터 */
+export function initialState(today: string): SalesState {
+  const floor = addDays(today, -365 * SALES_YEARS - 1);
+  return { backTo: addDays(today, -2), floor, doneAt: null, lastAt: null, orders: 0 };
+}
+
+export function readState(v: unknown, today: string): SalesState {
+  if (!v || typeof v !== 'object') return initialState(today);
+  const s: Partial<SalesState> = v;
+  if (typeof s.backTo !== 'string' || typeof s.floor !== 'string') return initialState(today);
+  return { ...s, backTo: s.backTo, floor: s.floor };
+}
+
+/** 다음 채우기 구간. 다 채웠으면 null */
+export function nextChunk(s: SalesState, channel: string): { from: string; to: string } | null {
+  if (s.doneAt || s.backTo < s.floor) return null;
+  const size = CHUNK_DAYS[channel] ?? 31;
+  const from = addDays(s.backTo, -(size - 1));
+  return { from: from < s.floor ? s.floor : from, to: s.backTo };
+}
+
+/** 채우기 한 구간이 끝났을 때 상태. 사이트 한도에 걸렸거나(beforeLimit) 바닥까지 왔으면 끝 */
+export function afterChunk(s: SalesState, done: { from: string }, beforeLimit: boolean, now: Date): SalesState {
+  const backTo = addDays(done.from, -1);
+  const finished = beforeLimit || backTo < s.floor;
+  return { ...s, backTo, doneAt: finished ? now.toISOString() : null };
+}
+
+export const liveRange = (today: string) => ({ from: addDays(today, -1), to: today });
+export const recentRange = (today: string) => ({ from: addDays(today, -8), to: addDays(today, -2) });

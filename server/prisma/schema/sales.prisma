@@ -1,0 +1,72 @@
+/// 매출 주문 한 건 (배달앱 사장님 사이트에서, 이후 POS 영수증도 같은 표에 channel=pos).
+/// 금액은 원. 수수료 · 배달비는 양수. 정산 전이면 settle* 는 null (다음 수집에서 채운다)
+model SalesOrder {
+  id           String    @id
+  storeId      String
+  store        Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// bm · ygy · bdtg · cpe · pos
+  channel      String
+  /// 사이트 주문번호
+  externalId   String
+  /// 사이트의 가게 번호 (한 계정에 가게가 여럿일 수 있다)
+  shopId       String?
+  orderedAt    DateTime
+  /// 주문한 한국 날짜
+  date         DateTime  @db.Date
+  /// done · cancelled · progress
+  status       String
+  /// delivery · takeout · eatin · other
+  service      String
+  payMethod    String?
+  /// 메뉴 금액 합 (할인 전)
+  menuAmount   Int?
+  /// 가게가 부담한 할인
+  discount     Int?
+  /// 손님이 낸 배달팁
+  deliveryTip  Int?
+  /// 손님이 결제한 금액
+  payAmount    Int
+  /// 플랫폼 수수료 합 (중개 · 광고 · 결제 수수료 + 부가세)
+  fee          Int?
+  /// 배달비 (라이더 · 배달대행)
+  deliveryCost Int?
+  /// 입금 (예정) 금액
+  settleAmount Int?
+  settleDate   DateTime? @db.Date
+  /// [{ name, qty, amount, options }]
+  items        Json
+  /// 사이트 원본에서 고른 나머지 (광고 · 할인 · 정산 항목)
+  detail       Json
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([storeId, channel, externalId])
+  @@index([storeId, date])
+}
+
+/// 일별 매출 (채널마다). SalesOrder 에서 다시 계산한다. 배달 · 포스 나눠 보기의 기준 표
+model SalesDaily {
+  id              String   @id
+  storeId         String
+  store           Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  channel         String
+  date            DateTime @db.Date
+  /// 완료 주문 수 · 결제 금액 합
+  orders          Int
+  amount          Int
+  /// 완료 결제 금액 중 배달 · 포장 · 매장
+  delivery        Int
+  takeout         Int
+  eatin           Int
+  cancelled       Int
+  cancelledAmount Int
+  /// 정산이 나온 주문의 수수료 · 배달비 · 입금 (예정) 합
+  fee             Int
+  deliveryCost    Int
+  settle          Int
+  /// 정산이 아직 안 나온 완료 주문 수
+  unsettled       Int
+  updatedAt       DateTime @updatedAt
+
+  @@unique([storeId, channel, date])
+}

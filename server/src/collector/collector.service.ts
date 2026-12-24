@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { CHANNELS, type ChannelKey } from '@lite/shared';
+import { CHANNELS, DELIVERY_SALES, type ChannelKey } from '@lite/shared';
 import { Prisma, type Job, type Worker } from '@prisma/client';
 import { AiPlanner } from '../ai/ai-planner.service';
 import { effectivePlan } from '../billing/limits';
@@ -20,6 +20,7 @@ import {
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { J } from '../prisma/json';
+import { isSalesKind, SalesService } from '../sales/sales.service';
 import { parsePlaceStats, parseReviews } from './results';
 
 /** 추가 인증은 4분까지 기다린다 */
@@ -39,6 +40,7 @@ export class CollectorService {
     private readonly planner: AiPlanner,
     private readonly storage: StorageService,
     private readonly places: NaverPlacesService,
+    private readonly sales: SalesService,
   ) {}
 
   async heartbeat(w: Worker, d: {
@@ -108,7 +110,8 @@ export class CollectorService {
       profile: profileOf(c.id),
     };
     if (c.sessionEnc && c.sessionWorkerId !== w.id) p.session = tryDecrypt(c.sessionEnc);
-    if (isLoginKind(j.kind)) {
+    // 배달앱 매출: 로그인이 풀렸으면(요기요 · 배달특급은 세션 쿠키) 맥미니가 다시 로그인할 수 있게 계정을 붙인다
+    if (isLoginKind(j.kind) || isSalesKind(j.kind)) {
       p.username = decryptField(c.usernameEnc);
       p.password = decryptField(c.passwordEnc);
       if (!p.username || !p.password) return null;
@@ -145,8 +148,9 @@ export class CollectorService {
       await this.jobs.fail(j.id, `결과 저장 실패: ${(e as Error).message}`, false);
       return { ok: false };
     }
-    // 리뷰 원문은 결과에 다시 남기지 않는다 (크기)
+    // 리뷰 · 주문 원문은 결과에 다시 남기지 않는다 (크기)
     if (Array.isArray(summary.reviews)) summary = { ...summary, reviews: (summary.reviews as unknown[]).length };
+    if (Array.isArray(summary.orders)) summary = { ...summary, orders: (summary.orders as unknown[]).length };
     await this.jobs.complete(j.id, summary);
     return { ok: true };
   }
@@ -160,6 +164,11 @@ export class CollectorService {
         data: { status: 'connected', error: null, challenge: Prisma.DbNull, nextCollectAt: new Date() },
         include: { store: true },
       });
+      // 배달앱: 3년치 채우기 + 10분마다 실시간 매출 (리뷰는 아직)
+      if (DELIVERY_SALES.includes(c.channel as ChannelKey)) {
+        await this.sales.start(c);
+        return { shops: (result.shops as unknown[] | undefined)?.length ?? 0 };
+      }
       // 네이버: 그 계정이 관리하는 매장들을 매장으로 (매장 등록 화면 없이)
       const sync = c.channel === 'naver' ? await this.places.sync(c, parsePlaces(result)) : null;
       // 연결되면 바로 리뷰를 읽는다
@@ -172,6 +181,7 @@ export class CollectorService {
         }
       return sync ? { places: (result.places as unknown[] | undefined)?.length ?? 0, created: sync.created, skipped: sync.skipped } : {};
     }
+    if (isSalesKind(j.kind)) return this.sales.handleDone(j, result);
     if (isReviewsKind(j.kind)) {
       const storeId = (p.storeId as string | undefined) ?? j.storeId;
       if (!storeId || !ch) return {};

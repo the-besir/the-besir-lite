@@ -17,6 +17,7 @@ const CH_NAME: Record<InboxChannel, string> = {
   bm: '배달의민족 리뷰',
   cpe: '쿠팡이츠 리뷰',
   ygy: '요기요 리뷰',
+  bdtg: '배달특급 리뷰',
   ddg: '땡겨요 리뷰',
 };
 

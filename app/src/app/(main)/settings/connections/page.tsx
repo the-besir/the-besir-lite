@@ -1,6 +1,6 @@
 'use client';
 
-import { ago, CHANNELS, type ChannelKey, type Connection } from '@lite/shared';
+import { ago, CHANNELS, hasDeliverySales, type ChannelKey, type Connection } from '@lite/shared';
 import { Badge, Button, Card, ChannelIcon, Sheet, Skeleton, useToast } from '@lite/ui';
 import { Lock } from 'lucide-react';
 import Link from 'next/link';
@@ -15,9 +15,10 @@ const DESC: Record<ChannelKey, string> = {
   naver: '방문자 리뷰 모으기 · AI 분석 · 답글 등록',
   ig: '댓글 답글 · 게시물 · 릴스 · 스토리 올리기',
   th: '답글 · 글 올리기',
-  bm: '배민 리뷰 답글',
-  cpe: '쿠팡이츠 리뷰 답글',
-  ygy: '요기요 리뷰 답글',
+  bm: '주문 · 매출 · 정산 가져오기 (리뷰는 곧)',
+  cpe: '쿠팡이츠 리뷰 · 매출 (준비 중)',
+  ygy: '주문 · 매출 가져오기 (리뷰는 곧)',
+  bdtg: '주문 · 매출 가져오기 (리뷰는 곧)',
   ddg: '땡겨요 리뷰 답글',
   pos: '어제 매출 · 메뉴별 판매 보기',
 };
@@ -81,7 +82,7 @@ export default function ConnectionsPage() {
 
   const groups: { title: string; keys: ChannelKey[]; soon?: string }[] = [
     { title: '리뷰 · SNS', keys: ['naver', 'ig', 'th'] },
-    { title: '배달앱', keys: ['bm', 'cpe', 'ygy', 'ddg'], soon: '곧 열려요' },
+    { title: '배달앱', keys: ['bm', 'ygy', 'bdtg', 'cpe', 'ddg'] },
     { title: '매출', keys: ['pos'], soon: '곧 열려요' },
   ];
 
@@ -100,7 +101,8 @@ export default function ConnectionsPage() {
                 : g.keys.map((k) => {
                     const c = q.data!.find((x) => x.channel === k)!;
                     const meta = CHANNELS[k];
-                    const locked = !!g.soon;
+                    // 배달앱은 매출을 가져올 수 있는 곳(배민 · 요기요 · 배달특급)만 연다
+                    const locked = !!g.soon || (CHANNELS[k].phase === 2 && !hasDeliverySales(k));
                     return (
                       <div key={k} className="flex items-center gap-3.5 px-4 py-4">
                         <ChannelIcon channel={k} size={40} />

@@ -127,7 +127,11 @@ export function ConnectSheet({
       {step === 'form' && (
         <div className="flex flex-col gap-4 pt-1">
           <p className="text-sm leading-relaxed text-ink-2">
-            {channel === 'naver' ? '스마트플레이스에 쓰는 네이버 아이디로 로그인해 주세요.' : `${meta.label} 사장님 사이트 아이디로 로그인해 주세요.`} 리뷰를 가져오고, 사장님이 누른 답글만 대신 올려요.
+            {channel === 'naver'
+              ? '스마트플레이스에 쓰는 네이버 아이디로 로그인해 주세요. 리뷰를 가져오고, 사장님이 누른 답글만 대신 올려요.'
+              : meta.phase === 2
+                ? `${meta.label} 사장님 사이트 아이디로 로그인해 주세요. 지난 3년치 주문 · 매출을 가져오고, 그 뒤로는 10분마다 새 주문을 가져와요.`
+                : `${meta.label} 사장님 사이트 아이디로 로그인해 주세요.`}
           </p>
           <Field label="아이디">
             <Input autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="아이디" autoCapitalize="none" />

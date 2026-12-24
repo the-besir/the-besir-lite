@@ -2,7 +2,7 @@ import { CHANNELS, type ChannelKey } from '@lite/shared';
 import { cn } from './primitives';
 
 /** 채널 표시: 브랜드 색 바탕 + 한 글자. 이름은 옆 글자 또는 aria-label 로 (색만으로 구분하지 않는다) */
-const GLYPH: Record<ChannelKey, string> = { naver: 'N', ig: 'IG', th: '@', bm: '배', cpe: 'C', ygy: 'Y', ddg: '땡', pos: 'P' };
+const GLYPH: Record<ChannelKey, string> = { naver: 'N', ig: 'IG', th: '@', bm: '배', cpe: 'C', ygy: 'Y', bdtg: '특', ddg: '땡', pos: 'P' };
 
 export function ChannelIcon({ channel, size = 20, className }: { channel: ChannelKey; size?: number; className?: string }) {
   const c = CHANNELS[channel];

@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { CHANNEL_KEYS, CHANNELS, channelsUpTo, josa, maskId, type ChannelKey } from '@lite/shared';
+import { CHANNEL_KEYS, CHANNELS, channelsUpTo, hasDeliverySales, josa, maskId, type ChannelKey } from '@lite/shared';
 import { Prisma } from '@prisma/client';
 import type { AuthUser } from '../auth/auth.types';
 import { StoreAccess } from '../auth/store-access';
@@ -69,7 +69,7 @@ export class ConnectionsService {
     const ch = channel as ChannelKey;
     const meta = CHANNELS[ch];
     if (meta.auth !== 'password') throw new BadRequestException(`${josa(meta.label, '은/는')} 로그인 버튼으로 연결해 주세요.`);
-    if (!channelsUpTo(litePhase()).some((c) => c.key === ch)) throw new BadRequestException(`${meta.label} 연결은 아직 준비 중이에요.`);
+    if (!channelsUpTo(litePhase()).some((c) => c.key === ch) && !hasDeliverySales(ch)) throw new BadRequestException(`${meta.label} 연결은 아직 준비 중이에요.`);
     const plan = await this.account.setupPlan(store.ownerId);
     if (!allowsChannel(plan, ch)) throw new ForbiddenException(channelBlockedReason(plan, ch));
     const kind = kindFor(ch, 'login');

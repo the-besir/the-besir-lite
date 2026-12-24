@@ -25,6 +25,8 @@
 | PATCH | `/stores/:id` | `Partial<Store>` (tone 포함) | `Store` |
 | GET | `/stores/:id/home` | | `HomeSummary` |
 | GET | `/stores/:id/analytics?days=30` | | `Analytics` |
+| GET | `/stores/:id/sales?from&to` | | 기간 매출(최대 1년, 기본 30일): `{ from, to, channels: [{ channel, label, orders, amount, fee, deliveryCost, settle, cancelled }], total, days: [{ date, channel, orders, amount, delivery, takeout, eatin, cancelled, fee, deliveryCost, settle }], sync: [{ channel, status, lastAt, backfilledTo, done }] }` |
+| GET | `/stores/:id/sales/orders?date&channel&cursor` | | 주문 목록 100건씩 `{ orders, next }` |
 
 ## 수신함
 | 메서드 | 경로 | 본문 | 응답 |
@@ -98,7 +100,7 @@
 | 메서드 | 경로 | 본문 | 응답 |
 |---|---|---|---|
 | POST | `/collector/heartbeat` | `{ worker, kind, version, running, concurrency, profiles, disk, subscription? }` | `{ ok }` |
-| POST | `/collector/lease` | `{ worker, kinds, max }` | `[{ id, kind, params, attempts }]` — 이 맥에 배정된 연결 + 배정 안 된 새 연결만. 로그인 작업만 `params.password` 를 붙인다 |
+| POST | `/collector/lease` | `{ worker, kinds, max }` | `[{ id, kind, params, attempts }]` — 이 맥에 배정된 연결 + 배정 안 된 새 연결만. 로그인 작업과 배달앱 매출 작업(`delivery.<ch>.sales`, 로그인이 풀렸으면 다시 로그인)만 `params.username · password` 를 붙인다 |
 | POST | `/collector/jobs/:id/done` | `{ result }` | |
 | POST | `/collector/jobs/:id/fail` | `{ error, retry, needsLogin, screenshot? }` | |
 | POST | `/collector/jobs/:id/session` | `{ connectionId, state }` | 세션 암호화 저장 |
@@ -118,3 +120,11 @@
 - `placeId` 는 숫자 4자리 이상, 최대 50개. 같은 placeId 는 한 번만.
 - 서버: 첫 매장으로 자리표시 매장을 채우고, 나머지는 요금제 매장 수까지 만들어 같은 네이버 세션을 붙인 뒤 매장마다 리뷰 읽기를 쌓는다.
 - `places` 가 없으면 자리표시 매장("내 매장")이 그대로 남는다 → 맥미니(`the-besir-collector`)가 `/bizes` 목록을 읽어 넣어야 한다.
+
+### 배달앱 매출 (`delivery.<bm|ygy|bdtg>.login` · `.sales`, 2026-12-24)
+배민 · 요기요 · 배달특급 사장님 사이트에서 주문 · 매출 · 정산을 가져온다(쿠팡이츠는 사장님 포털이 자동 브라우저를 막아 아직). 이 세 채널은 `LITE_PHASE` 와 상관없이 연결할 수 있다(`@lite/shared` `DELIVERY_SALES`). 리뷰는 아직.
+
+- 로그인이 끝나면 `Connection.salesState` 를 만들고 실시간 + 첫 채우기 작업을 쌓는다.
+- `.sales` params `{ mode: live | recent | back, from, to }` (한국 날짜). 실시간은 10분마다 어제 ~ 오늘(루틴 `sales.collect`), 최근 다시 읽기는 매일 04:40 8일 전 ~ 2일 전(`sales.recheck`, 정산 반영), 채우기는 3년 전까지 거꾸로 배민 31일 · 요기요 90일 · 배달특급 365일씩. 채우기 한 구간이 끝나면 다음 구간을 바로 쌓는다.
+- 결과 `{ from, to, shops, orders: [SaleOrder], beforeLimit? }`. `SaleOrder` = `{ externalId, shopId, orderedAt(+09:00), status: done|cancelled|progress, service: delivery|takeout|eatin|other, payMethod, menuAmount, discount, deliveryTip, payAmount, fee, deliveryCost, settleAmount, settleDate, items: [{ name, qty, amount, options }], detail }` (수수료 · 배달비는 양수, 정산 전이면 null). `beforeLimit: true` 는 사이트가 더 옛날을 주지 않는다는 뜻(요기요 2년)이라 채우기를 끝낸다.
+- 서버는 `SalesOrder`(매장 · 채널 · 주문번호로 하나, 한 번 받은 정산은 비어 와도 지우지 않음)에 넣고 그 날짜들의 `SalesDaily`(채널별 일 합계: 완료 건 · 결제액 · 배달/포장/매장 · 취소 · 수수료 · 배달비 · 입금)를 다시 계산한다. POS 매출도 같은 표에 `channel = pos` 로 넣어 배달 · 포스를 나눠 본다.

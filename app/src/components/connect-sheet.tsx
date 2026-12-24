@@ -52,12 +52,16 @@ export function ConnectSheet({
     setAnswer('');
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 맥미니 진행 상황을 2초마다
+  // 맥미니 진행 상황을 2초마다. 실패하면 이유를 바로 띄우고 멈춘다
   useEffect(() => {
-    if (step !== 'wait' || !conn || conn.status === 'connected') return;
+    if (step !== 'wait' || !conn || conn.status === 'connected' || conn.status === 'error' || conn.status === 'needs_login') return;
     const t = setInterval(async () => {
       const c = await api.connection(conn.id);
       setConn(c);
+      if (c.status === 'error' || c.status === 'needs_login') {
+        toast(`${meta.label} 로그인 실패: ${c.error ?? '아이디 · 비밀번호를 확인해 주세요.'}`, { tone: 'bad' });
+        invalidate(`conns:${c.storeId}`);
+      }
       if (c.status === 'connected') {
         invalidate(`conns:${c.storeId}`);
         invalidate(`home:${c.storeId}`);
@@ -66,7 +70,7 @@ export function ConnectSheet({
       }
     }, 2000);
     return () => clearInterval(t);
-  }, [step, conn, onConnected]);
+  }, [step, conn, onConnected, toast, meta.label]);
 
   async function start() {
     setBusy(true);
@@ -103,6 +107,22 @@ export function ConnectSheet({
       setAnswer('');
       setZoom(false);
       toast('처음부터 다시 로그인할게요. 새 확인이 오면 여기에 보여 드려요');
+    } catch (e) {
+      toast((e as Error).message, { tone: 'bad' });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** 로그인 취소: 맥미니 작업을 멈추고 창을 닫는다 */
+  async function cancelLogin() {
+    if (!conn) return;
+    setBusy(true);
+    try {
+      await api.cancelLogin(conn.id);
+      invalidate(`conns:${conn.storeId}`);
+      toast(`${meta.label} 로그인을 취소했어요`);
+      onClose();
     } catch (e) {
       toast((e as Error).message, { tone: 'bad' });
     } finally {
@@ -158,7 +178,11 @@ export function ConnectSheet({
               </div>
               <p className="mt-4 text-[18px] font-bold">연결됐어요!</p>
               <p className="mt-1 text-sm text-ink-3">
-                {channel === 'naver' ? '이 계정의 매장을 불러오고 리뷰를 가져오는 중이에요. 몇 분 뒤 리뷰함에서 확인하세요.' : '리뷰를 가져오는 중이에요. 몇 분 뒤 리뷰함에서 확인하세요.'}
+                {channel === 'naver'
+                  ? '이 계정의 매장을 불러오고 리뷰를 가져오는 중이에요. 몇 분 뒤 리뷰함에서 확인하세요.'
+                  : meta.phase === 2
+                    ? '지난 3년치 주문 · 매출을 최근 것부터 가져오는 중이에요. 이후로는 10분마다 새 주문을 가져와요.'
+                    : '리뷰를 가져오는 중이에요. 몇 분 뒤 리뷰함에서 확인하세요.'}
               </p>
               <Button size="lg" block className="mt-6" onClick={onClose}>
                 확인
@@ -209,11 +233,18 @@ export function ConnectSheet({
               <button type="button" onClick={relogin} disabled={busy} className="mt-3 text-[13px] font-semibold text-ink-2 underline underline-offset-4 disabled:opacity-50">
                 {conn.challenge.type === 'approve' ? '승인 알림이 안 와요 · 재인증 요청하기' : '문제가 안 보이거나 모르겠어요 · 재인증 요청하기'}
               </button>
+              <Button variant="ghost" size="sm" className="mt-2" loading={busy} onClick={cancelLogin}>
+                로그인 취소
+              </Button>
             </>
           ) : failed ? (
             <>
               <p className="text-[18px] font-bold">연결하지 못했어요</p>
-              <p className="mt-1.5 text-sm text-ink-2">{conn.error ?? '아이디 · 비밀번호를 확인해 주세요.'}</p>
+              <div className="mt-3 w-full rounded-xl bg-bad-soft p-3.5 text-left text-sm leading-relaxed text-bad">
+                <span className="font-semibold">실패 이유</span>
+                <br />
+                {conn.error ?? '아이디 · 비밀번호를 확인해 주세요.'}
+              </div>
               <Button size="lg" block className="mt-6" loading={busy} onClick={relogin}>
                 재인증 요청하기
               </Button>
@@ -229,8 +260,11 @@ export function ConnectSheet({
               </div>
               <p className="mt-4 text-[18px] font-bold">로그인하고 있어요</p>
               <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-ink-2">
-                더비서 서버가 {meta.label}에 로그인하는 중이에요. 휴대폰 인증이 필요하면 바로 여기에 알려 드릴게요.
+                더비서 서버가 {meta.label}에 로그인하는 중이에요. 휴대폰 인증이 필요하면 바로 여기에 알려 드릴게요. 실패하면 이유와 함께 바로 알려 드려요.
               </p>
+              <Button variant="secondary" size="lg" block className="mt-6" loading={busy} onClick={cancelLogin}>
+                로그인 취소
+              </Button>
             </>
           )}
         </div>

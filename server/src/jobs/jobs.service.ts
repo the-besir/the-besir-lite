@@ -218,10 +218,10 @@ export class JobsService {
   }
 
   /** 연결이 끊기면 그 연결의 남은 일을 취소 */
-  async cancelForConnection(connectionId: string) {
+  async cancelForConnection(connectionId: string, why = '연결이 끊겨 취소') {
     await this.prisma.job.updateMany({
       where: { connectionId, state: { in: ACTIVE } },
-      data: { state: 'canceled', dedupeKey: null, finishedAt: new Date(), error: '연결이 끊겨 취소' },
+      data: { state: 'canceled', dedupeKey: null, finishedAt: new Date(), error: why },
     });
   }
 

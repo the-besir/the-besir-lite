@@ -80,6 +80,8 @@ export interface Api {
   connection(id: string): Promise<Connection>;
   answerChallenge(id: string, answer: string): Promise<Connection>;
   relogin(id: string): Promise<Connection>;
+  /** 로그인 취소 (로그인 중 · 추가 인증 기다림) */
+  cancelLogin(id: string): Promise<Connection>;
   disconnect(id: string): Promise<void>;
   oauthStart(channel: 'ig' | 'th', storeId: string): Promise<{ url: string | null; connection?: Connection }>;
   subscription(): Promise<Subscription>;
@@ -175,6 +177,7 @@ const serverApi: Api = {
   connection: (id) => call('GET', `/connections/${id}`),
   answerChallenge: (id, answer) => call('POST', `/connections/${id}/challenge`, { answer }),
   relogin: (id) => call('POST', `/connections/${id}/relogin`),
+  cancelLogin: (id) => call('POST', `/connections/${id}/cancel`),
   disconnect: (id) => call('DELETE', `/connections/${id}`),
   oauthStart: async (ch, storeId) => ({ url: `/api/oauth/${ch}/start${qs({ storeId })}` }),
   subscription: () => call('GET', '/subscription'),

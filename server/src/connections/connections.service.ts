@@ -88,7 +88,7 @@ export class ConnectionsService {
       update: data,
     });
     await this.jobs.cancelForConnection(c.id);
-    await this.jobs.enqueue(kind, {}, { connectionId: c.id, storeId, priority: 1, maxAttempts: 2, dedupeKey: `login:${c.id}` });
+    await this.jobs.enqueue(kind, {}, { connectionId: c.id, storeId, priority: 1, maxAttempts: 1, dedupeKey: `login:${c.id}` });
     await this.audit.log({ actorId: u.id, action: 'connection.connect', target: 'Connection', targetId: c.id, diff: { channel: ch } });
     return toConnection(c);
   }
@@ -109,7 +109,7 @@ export class ConnectionsService {
       where: { id: conn.id },
       data: { status: 'connecting', error: null, challenge: Prisma.DbNull },
     });
-    await this.jobs.enqueue(kind, {}, { connectionId: c.id, storeId: c.storeId, priority: 1, maxAttempts: 2, dedupeKey: `login:${c.id}` });
+    await this.jobs.enqueue(kind, {}, { connectionId: c.id, storeId: c.storeId, priority: 1, maxAttempts: 1, dedupeKey: `login:${c.id}` });
     await this.audit.log({ actorId: u.id, action: 'connection.relogin', target: 'Connection', targetId: c.id, diff: { channel: ch } });
     return toConnection(c);
   }
@@ -135,6 +135,27 @@ export class ConnectionsService {
       data: { status: 'connecting', challenge: Prisma.DbNull },
     });
     return toConnection(c);
+  }
+
+  /**
+   * 로그인 취소 (로그인 중 · 추가 인증 기다림일 때). 맥미니 작업을 취소한다(늦게 끝나도 서버가 받지 않는다).
+   * 전에 잘 쓰던 연결(재인증 중)이면 '다시 로그인' 상태로 두고, 처음 연결이면 계정까지 지워 연결 전으로 돌린다
+   */
+  async cancelLogin(u: AuthUser, id: string) {
+    const { conn } = await this.access.connection(u, id);
+    if (conn.status !== 'connecting' && conn.status !== 'challenge') throw new BadRequestException('지금은 로그인 중이 아니에요.');
+    await this.jobs.cancelForConnection(conn.id, '사장님이 로그인을 취소');
+    if (conn.lastSyncAt) {
+      const c = await this.prisma.connection.update({
+        where: { id: conn.id },
+        data: { status: 'needs_login', error: '로그인을 취소했어요. 다시 연결하려면 재인증을 눌러 주세요.', challenge: Prisma.DbNull },
+      });
+      await this.audit.log({ actorId: u.id, action: 'connection.cancel-login', target: 'Connection', targetId: c.id, diff: { channel: c.channel } });
+      return toConnection(c);
+    }
+    await this.ops.disconnect(conn);
+    await this.audit.log({ actorId: u.id, action: 'connection.cancel-login', target: 'Connection', targetId: conn.id, diff: { channel: conn.channel } });
+    return emptyConnection(conn.storeId, conn.channel as ChannelKey);
   }
 
   async remove(u: AuthUser, id: string) {

@@ -83,3 +83,22 @@ describe('3년치 채우기 계획', () => {
     expect(readState({ backTo: '2025-01-01', floor: '2023-12-24' }, '2026-12-24').backTo).toBe('2025-01-01');
   });
 });
+
+describe('로그인 멈춤 감시', () => {
+  const { loginStuckReason } =
+    jest.requireActual<typeof import('../routines/lite-routines')>('../routines/lite-routines');
+  const t0 = new Date('2026-12-24T10:00:00Z');
+  const at = (min: number) => t0.getTime() + min * 60_000;
+  it('맥미니가 4분 안에 안 가져가면 실패, 그 전엔 기다림', () => {
+    const j = { state: 'queued' as const, createdAt: t0, startedAt: null, error: null };
+    expect(loginStuckReason(j, t0, at(3))).toBeNull();
+    expect(loginStuckReason(j, t0, at(5))).toMatch(/맥미니가 로그인을 시작하지 못했어요/);
+  });
+  it('9분 넘게 로그인 중이면 실패, 작업이 실패했으면 그 이유를 바로', () => {
+    expect(loginStuckReason({ state: 'leased', createdAt: t0, startedAt: t0, error: null }, t0, at(8))).toBeNull();
+    expect(loginStuckReason({ state: 'leased', createdAt: t0, startedAt: t0, error: null }, t0, at(10))).toMatch(/9분/);
+    expect(loginStuckReason({ state: 'failed', createdAt: t0, startedAt: t0, error: '리스 만료' }, t0, at(1))).toMatch(
+      /리스 만료/,
+    );
+  });
+});

@@ -1,7 +1,7 @@
 import { isReviewEmail } from '../core/account.service';
 import { BadRequestException, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import type { Connection } from '@prisma/client';
-import { channelsUpTo, type ChannelKey } from '@lite/shared';
+import { Prisma, type Connection, type Job } from '@prisma/client';
+import { CHANNELS, channelsUpTo, type ChannelKey } from '@lite/shared';
 import { lastWeek } from '../ai/ai-handlers';
 import { AiQueue } from '../ai/ai-queue.service';
 import { allowsAutoReply, allowsChannel, autoReplyDue, autoReplyEligible, effectivePlan } from '../billing/limits';
@@ -54,6 +54,7 @@ export class LiteRoutines implements OnModuleInit {
     this.r.define({ key: 'sns.replies', schedule: '* * * * *', run: () => this.sns.postQueued() });
     this.r.define({ key: 'posts.publish', schedule: '* * * * *', run: () => this.posts.publishDue() });
     this.r.define({ key: 'inbox.autoreply', schedule: '*/10 * * * *', run: () => this.autoReply() });
+    this.r.define({ key: 'connections.login-watch', schedule: '* * * * *', run: () => this.loginWatch() });
     this.r.define({ key: 'workers.reassign', schedule: '*/30 * * * *', run: () => this.reassign() });
     this.r.define({ key: 'billing.renew', schedule: '0 9 * * *', run: () => this.billing.renewDue() });
     this.r.define({ key: 'ai.summary', schedule: '0 4 * * *', run: () => this.summaries() });
@@ -198,6 +199,32 @@ export class LiteRoutines implements OnModuleInit {
     return { queued };
   }
 
+  /**
+   * '로그인 중'에서 멈춘 연결 정리 (1분마다). 맥미니가 4분 안에 로그인을 시작하지 않았거나(꺼짐 · 일이 밀림)
+   * 9분 안에 끝내지 못했거나, 작업이 이미 실패 · 사라졌으면 이유를 남겨 실패로 바꾸고 바로 알린다
+   */
+  async loginWatch(now = Date.now()) {
+    const L = await this.prisma.connection.findMany({ where: { status: 'connecting' }, take: 200 });
+    let failed = 0;
+    for (const c of L) {
+      const j = await this.prisma.job.findFirst({
+        where: { connectionId: c.id, kind: { endsWith: '.login' } },
+        orderBy: { createdAt: 'desc' },
+      });
+      const why = loginStuckReason(j, c.updatedAt, now);
+      if (!why) continue;
+      await this.jobs.cancelForConnection(c.id, why);
+      await this.prisma.connection.update({ where: { id: c.id }, data: { status: 'error', error: why, challenge: Prisma.DbNull } });
+      await this.notes.notifyStoreOwner(c.storeId, 'connection.failed', {
+        title: `${CHANNELS[c.channel as ChannelKey]?.label ?? c.channel} 로그인에 실패했어요`,
+        body: why,
+        link: '/settings/connections',
+      });
+      failed++;
+    }
+    return { connecting: L.length, failed };
+  }
+
   /** 1시간 넘게 끊긴 맥은 운영자에게 알리고, 6시간 넘으면 계정을 다른 맥으로 */
   async reassign(now = Date.now()) {
     const W = await this.prisma.worker.findMany({ where: { kind: 'browser' } });
@@ -257,4 +284,21 @@ export class LiteRoutines implements OnModuleInit {
       });
     return { sent: L.length };
   }
+}
+
+const MIN = 60_000;
+/** 로그인이 멈췄으면 사장님께 보여 줄 이유, 아니면 null (순수 함수) */
+export function loginStuckReason(
+  j: Pick<Job, 'state' | 'createdAt' | 'startedAt' | 'error'> | null,
+  connUpdatedAt: Date,
+  now: number,
+): string | null {
+  if (!j || j.state === 'done' || j.state === 'canceled')
+    return now - connUpdatedAt.getTime() > 3 * MIN ? '로그인 작업이 멈췄어요. 다시 시도해 주세요.' : null;
+  if (j.state === 'failed') return j.error ? `로그인에 실패했어요: ${j.error.slice(0, 200)}` : '로그인에 실패했어요. 다시 시도해 주세요.';
+  if (j.state === 'queued' && now - j.createdAt.getTime() > 4 * MIN)
+    return '맥미니가 로그인을 시작하지 못했어요. 맥미니가 꺼져 있거나 일이 밀려 있어요. 잠시 뒤 다시 시도해 주세요.';
+  if (j.state === 'leased' && now - (j.startedAt ?? j.createdAt).getTime() > 9 * MIN)
+    return '로그인이 9분 안에 끝나지 않았어요. 다시 시도해 주세요.';
+  return null;
 }

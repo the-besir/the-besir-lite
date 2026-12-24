@@ -54,6 +54,13 @@ export class ConnectionsController {
     return this.svc.relogin(u, id);
   }
 
+  /** 로그인 취소 (로그인 중 · 추가 인증 기다림) */
+  @Post('connections/:id/cancel')
+  @HttpCode(200)
+  cancel(@CurrentUser() u: AuthUser, @Param('id') id: string) {
+    return this.svc.cancelLogin(u, id);
+  }
+
   @Delete('connections/:id')
   remove(@CurrentUser() u: AuthUser, @Param('id') id: string) {
     return this.svc.remove(u, id);

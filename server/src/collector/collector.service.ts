@@ -275,8 +275,9 @@ export class CollectorService {
         ? await this.storage.putDataUrl(`screenshots/${j.id}`, d.screenshot)
         : d.screenshot.slice(0, 500)
       : null;
-    // 로그인이 풀렸거나 답글 등록 버튼을 누른 뒤의 실패는 다시 하지 않는다 (중복 답글 방지)
-    const retry = (d.retry ?? true) && !d.needsLogin && !isReplyKind(j.kind);
+    // 로그인이 풀렸거나 답글 등록 버튼을 누른 뒤의 실패는 다시 하지 않는다 (중복 답글 방지).
+    // 로그인 작업은 사장님이 화면에서 기다리니 다시 시도하지 않고 바로 실패를 알린다
+    const retry = (d.retry ?? true) && !d.needsLogin && !isReplyKind(j.kind) && !isLoginKind(j.kind);
     const final = await this.jobs.fail(j.id, d.error, retry, { screenshot: shot });
     const p = (j.params ?? {}) as P;
     if (j.connectionId && (d.needsLogin || (final && isLoginKind(j.kind)))) {
@@ -288,9 +289,10 @@ export class CollectorService {
           challenge: Prisma.DbNull,
         },
       });
-      await this.notes.notifyStoreOwner(c.storeId, 'connection.lost', {
-        title: `${CHANNELS[c.channel as ChannelKey]?.label ?? c.channel} 다시 연결이 필요해요`,
-        body: d.needsLogin ? '로그인이 풀렸어요. 앱에서 다시 연결해 주세요.' : `연결하지 못했어요: ${d.error.slice(0, 80)}`,
+      const label = CHANNELS[c.channel as ChannelKey]?.label ?? c.channel;
+      await this.notes.notifyStoreOwner(c.storeId, isLoginKind(j.kind) ? 'connection.failed' : 'connection.lost', {
+        title: isLoginKind(j.kind) ? `${label} 로그인에 실패했어요` : `${label} 다시 연결이 필요해요`,
+        body: isLoginKind(j.kind) ? d.error.slice(0, 120) : d.needsLogin ? '로그인이 풀렸어요. 앱에서 다시 연결해 주세요.' : `연결하지 못했어요: ${d.error.slice(0, 80)}`,
         link: '/settings/connections',
       });
     }

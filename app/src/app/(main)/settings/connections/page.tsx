@@ -112,7 +112,11 @@ export default function ConnectionsPage() {
                             <StatusBadge c={c} />
                           </div>
                           <p className="truncate text-[13px] text-ink-3">
-                            {c.status === 'connected' ? `${c.account ?? ''} · ${ago(c.lastSyncAt)} 동기화` : c.status === 'needs_login' ? '비밀번호가 바뀌었거나 로그인이 풀렸어요' : DESC[k]}
+                            {c.status === 'connected'
+                              ? `${c.account ?? ''} · ${ago(c.lastSyncAt)} 동기화`
+                              : c.status === 'needs_login' || c.status === 'error'
+                                ? (c.error ?? '비밀번호가 바뀌었거나 로그인이 풀렸어요')
+                                : DESC[k]}
                           </p>
                         </div>
                         {locked ? (
@@ -132,8 +136,8 @@ export default function ConnectionsPage() {
                             </Button>
                           )
                         ) : (
-                          <Button size="sm" variant={c.status === 'challenge' || c.status === 'needs_login' ? 'primary' : 'soft'} onClick={() => setSheet(k)}>
-                            {c.status === 'challenge' ? '인증하기' : c.status === 'connecting' ? '보기' : c.status === 'needs_login' ? '다시 연결' : '연결'}
+                          <Button size="sm" variant={c.status === 'challenge' || c.status === 'needs_login' || c.status === 'error' ? 'primary' : 'soft'} onClick={() => setSheet(k)}>
+                            {c.status === 'challenge' ? '인증하기' : c.status === 'connecting' ? '보기' : c.status === 'needs_login' || c.status === 'error' ? '다시 연결' : '연결'}
                           </Button>
                         )}
                       </div>

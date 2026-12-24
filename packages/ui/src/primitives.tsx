@@ -52,10 +52,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center font-semibold whitespace-nowrap transition duration-150 select-none disabled:opacity-50 disabled:active:scale-100',
+        'inline-flex items-center justify-center font-semibold whitespace-nowrap transition duration-150 select-none disabled:opacity-50 disabled:active:scale-100',
         BTN_VARIANT[variant],
         BTN_SIZE[size],
-        block && 'w-full',
+        // 꽉 찬 버튼은 옆에 다른 버튼이 있으면 남은 폭만큼 줄어든다 (shrink-0 그대로면 창 밖으로 넘친다)
+        block ? 'w-full min-w-0 shrink' : 'shrink-0',
         className,
       )}
       {...rest}

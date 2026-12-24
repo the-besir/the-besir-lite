@@ -179,7 +179,11 @@ export default function ConnectionsPage() {
           </div>
         }
       >
-        <p className="text-sm leading-relaxed text-ink-2">저장된 로그인 정보를 바로 지우고, 새 리뷰를 더 가져오지 않아요. 이미 가져온 리뷰는 남아 있어요.</p>
+        <p className="text-sm leading-relaxed text-ink-2">
+          {off && CHANNELS[off.channel].phase === 2
+            ? '저장된 로그인 정보를 바로 지우고, 새 주문 · 매출을 더 가져오지 않아요. 이미 가져온 매출은 남아 있어요.'
+            : '저장된 로그인 정보를 바로 지우고, 새 리뷰를 더 가져오지 않아요. 이미 가져온 리뷰는 남아 있어요.'}
+        </p>
       </Sheet>
     </div>
   );

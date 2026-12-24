@@ -60,7 +60,7 @@ import org.json.JSONObject
 import java.io.File
 
 /** 소셜 로그인 화면 호스트 (카카오 · 네이버 · 애플) */
-private val LOGIN_HOSTS = setOf("kauth.kakao.com", "accounts.kakao.com", "nid.naver.com", "appleid.apple.com")
+private val LOGIN_HOSTS = setOf("kauth.kakao.com", "accounts.kakao.com", "appleid.apple.com")
 
 /**
  * 앱 화면 전체. 사장님 웹(app.<도메인>)을 웹뷰로 띄운다. iOS 의 WebViewController 와 같은 규칙.

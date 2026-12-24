@@ -2,8 +2,8 @@
 
 /**
  * 가입 정보: 이름 · 성별 · 연령대 · 연락처 (모두 필수).
- * 카카오 · 네이버에서 받은 값은 미리 채워 두고, 빠진 것만 사장님이 채운다. 다 채우면 네이버 연결(매장)로.
- * 필수 약관 동의 기록이 없으면(애플 로그인 등. 카카오 · 네이버는 로그인 동의 화면에서 받는다) 약관 동의도 여기서 받는다.
+ * 카카오에서 받은 값은 미리 채워 두고, 빠진 것만 사장님이 채운다. 다 채우면 네이버 연결(매장)로.
+ * 필수 약관 동의 기록이 없으면(애플 로그인 등. 카카오는 로그인 동의 화면에서 받는다) 약관 동의도 여기서 받는다.
  */
 import { CONSENTS, AGE_LABEL, AGE_RANGES, GENDER_LABEL, type AgeRange, type Gender } from '@lite/shared';
 import { Button, Field, Input, Segmented, Spinner, useToast } from '@lite/ui';

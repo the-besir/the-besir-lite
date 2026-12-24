@@ -29,7 +29,7 @@ enum AppConfig {
     static let userAgentSuffix = "TheBesirLite/\(version) iOS"
 
     /// 소셜 로그인 화면. 앱 안(웹뷰)에서 열어야 로그인 쿠키가 앱에 남는다 (Safari 로 열면 로그인이 Safari 에만 남는다)
-    static let loginHosts: Set<String> = ["kauth.kakao.com", "accounts.kakao.com", "nid.naver.com", "appleid.apple.com"]
+    static let loginHosts: Set<String> = ["kauth.kakao.com", "accounts.kakao.com", "appleid.apple.com"]
 
     /// 소셜 로그인 화면이면 앱 안에서 연다. 웹 브리지 · 푸시 링크 같은 신뢰 판단에는 쓰지 않는다.
     static func isLoginPage(_ url: URL) -> Bool {

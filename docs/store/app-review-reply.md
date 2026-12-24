@@ -31,10 +31,10 @@ The app is a business tool for owners of small shops in Korea, such as restauran
 - 댓글 (Comments): Instagram/Threads comments with AI reply drafts.
 - 게시물 (Posts): tap "AI 게시글 만들기", add a photo and a short memo, and AI writes the caption.
 - 설정 (Settings): channels, notifications, plan, terms and account deletion.
-New users sign in with Kakao, Naver or Sign in with Apple. Any user can delete their account at Settings > 탈퇴. This deletes the account and all connected data.
+New users sign in with Kakao or Sign in with Apple. Any user can delete their account at Settings > 탈퇴. This deletes the account and all connected data.
 
 4. External services
-- Sign-in: Sign in with Apple, Kakao Login, Naver Login
+- Sign-in: Sign in with Apple, Kakao Login
 - Store reviews: Naver Smart Place (the owner connects their own account)
 - Social media: Instagram Graph API and Threads API by Meta (official Meta login)
 - AI: Anthropic Claude (reply and post drafts)
@@ -61,5 +61,5 @@ Thank you.
 ## 심사 답장 (400자 이하)
 
 ```
-The Besir Lite helps small shop owners in Korea answer Naver reviews and Instagram/Threads comments and write posts with AI. Recording attached. Demo: tap "아이디로 로그인", ID thebesir-review, PW <PASSWORD>. Delete account: Settings > 탈퇴. Services: Apple/Kakao/Naver login, Naver, Meta API, Claude AI, Supabase, APNs. Korea only. No IAP: plans sold on web only, no purchase links in app (3.1.3(b)).
+The Besir Lite helps small shop owners in Korea answer Naver reviews and Instagram/Threads comments and write posts with AI. Recording attached. Demo: tap "아이디로 로그인", ID thebesir-review, PW <PASSWORD>. Delete account: Settings > 탈퇴. Services: Apple/Kakao login, Naver, Meta API, Claude AI, Supabase, APNs. Korea only. No IAP: plans sold on web only, no purchase links in app (3.1.3(b)).
 ```

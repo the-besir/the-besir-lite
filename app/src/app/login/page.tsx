@@ -22,13 +22,12 @@ function redirectUri(p: string) {
   return `${process.env.NEXT_PUBLIC_APP_URL ?? location.origin}/auth/callback/${p}`;
 }
 
-/** 카카오 · 네이버는 서버 쪽 시작 주소(state 쿠키), 애플은 아이폰 앱에서만 */
+/** 카카오는 서버 쪽 시작 주소(state 쿠키), 애플은 아이폰 앱에서만 */
 /** 개발용 로그인은 로컬에서만 (서버도 AUTH_DEV=on 이어야 동작) */
 const DEV = process.env.NODE_ENV !== 'production';
 
-function go(p: 'kakao' | 'naver' | 'apple') {
+function go(p: 'kakao' | 'apple') {
   if (p === 'kakao') location.href = '/auth/kakao';
-  if (p === 'naver') location.href = '/auth/naver';
   if (p === 'apple')
     location.href = `https://appleid.apple.com/auth/authorize?response_type=code%20id_token&response_mode=form_post&scope=name%20email&client_id=${process.env.NEXT_PUBLIC_APPLE_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirectUri('apple'))}`;
 }
@@ -101,10 +100,6 @@ function Login() {
                 <button onClick={() => go('kakao')} className="flex h-[52px] items-center justify-center gap-2 rounded-xl bg-[#FEE500] text-[15px] font-bold text-[#191600] active:scale-[0.98]">
                   <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path fill="#191600" d="M12 3C6.48 3 2 6.58 2 11c0 2.83 1.84 5.31 4.6 6.73l-.96 3.53c-.08.31.27.55.53.37l4.2-2.8c.53.06 1.07.1 1.63.1 5.52 0 10-3.58 10-8S17.52 3 12 3z" /></svg>
                   카카오로 시작하기
-                </button>
-                <button onClick={() => go('naver')} className="flex h-[52px] items-center justify-center gap-2 rounded-xl bg-[#03C75A] text-[15px] font-bold text-white active:scale-[0.98]">
-                  <span className="text-[17px] font-black">N</span>
-                  네이버로 시작하기
                 </button>
                 {iosApp && (
                   <button onClick={() => go('apple')} className="flex h-[52px] items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-bold text-card active:scale-[0.98]">

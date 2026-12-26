@@ -48,7 +48,7 @@ export default function BillingPage() {
       <div className="mt-6 mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold">결제 내역</h2>
         <Segmented
-          size="sm"
+
           value={status}
           onChange={setStatus}
           options={[

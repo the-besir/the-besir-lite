@@ -57,7 +57,7 @@ export default function AiUsagePage() {
         desc="구독 Claude 로 돌린 작업 (종량 API 아님) · API 로 바꾸면 얼마인지 함께"
         right={
           <Segmented
-            size="sm"
+
             value={days}
             onChange={setDays}
             options={[

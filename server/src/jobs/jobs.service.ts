@@ -70,7 +70,7 @@ export class JobsService {
     const rows = await this.prisma.$queryRaw<{ id: string }[]>`
       UPDATE "Job" SET state = 'leased'::"JobState",
           "workerId" = ${workerId},
-          "leaseUntil" = now() + make_interval(secs => CASE WHEN kind = 'pos.build' THEN ${BUILD_LEASE_SECONDS} ELSE ${LEASE_SECONDS} END),
+          "leaseUntil" = now() + make_interval(secs => (CASE WHEN kind = 'pos.build' THEN ${BUILD_LEASE_SECONDS}::int ELSE ${LEASE_SECONDS}::int END)::double precision),
           attempts = attempts + 1,
           "startedAt" = COALESCE("startedAt", now())
       WHERE id IN (

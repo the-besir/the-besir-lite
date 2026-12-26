@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Input, BrandLogo } from '@lite/ui';
+import { Button, Input } from '@lite/ui';
 import { MessageSquareHeart, Sparkles, Wand2 } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
@@ -61,10 +61,7 @@ function Login() {
         <div className="absolute -top-32 -right-32 size-[520px] rounded-full bg-brand/40 blur-[120px]" />
         <div className="absolute bottom-0 left-0 size-[380px] rounded-full bg-[#8b5cf6]/30 blur-[100px]" />
         <div className="relative">
-          <span className="inline-flex items-center gap-2 text-white">
-            <BrandLogo height={28} />
-            <span className="rounded-md bg-white/15 px-1.5 py-0.5 text-[11px] font-bold">라이트</span>
-          </span>
+          <Logo size={28} mono />
         </div>
         <div className="relative mt-auto max-w-lg">
           <h2 className="text-[40px] leading-[1.2] font-extrabold tracking-tight">

@@ -6,6 +6,7 @@ import { AlertTriangle, ChevronRight, Heart, Link2, MessageCircleWarning, Messag
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { InboxPreview } from '@/components/inbox-preview';
+import { SalesBoard } from '@/components/sales-board';
 import { SetupGuide, SetupResume } from '@/components/setup-guide';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
@@ -33,7 +34,7 @@ function useGreet() {
 export default function HomePage() {
   const { me, setupOpen } = useApp();
   if (!me) return null;
-  // 처음 시작 튜토리얼 (건너뛰면 대시보드, 대시보드 위에 '이어 하기')
+  // 처음 시작 튜토리얼 (건너뛰면 대시보드, 대시보드 위에 '이어 하기'). 대시보드: 배달 매출 → 리뷰 · 답글
   if (setupOpen && me.setup) return <SetupGuide setup={me.setup} />;
   return <Dashboard />;
 }
@@ -65,6 +66,9 @@ function Dashboard() {
         </h1>
       </div>
 
+      {storeId && paid && <SalesBoard storeId={storeId} />}
+
+      {storeId && paid && <h2 className="mb-3 text-lg font-extrabold tracking-tight">리뷰 · 답글</h2>}
       <div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
         {/* 할 일 */}
         <div className="flex flex-col gap-4 lg:col-span-2 lg:gap-6">

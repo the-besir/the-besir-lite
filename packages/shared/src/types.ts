@@ -461,3 +461,46 @@ export interface AdminConnection {
   lastSyncAt: string | null;
   error: string | null;
 }
+
+/* ───────── 매출 대시보드 (배달앱 주문으로 계산, GET /stores/:id/sales/insights) ───────── */
+
+export interface SalesPeriod {
+  amount: number;
+  orders: number;
+}
+
+export interface SalesInsight {
+  tone: 'good' | 'bad' | 'info';
+  /** 어떤 이야기인지 (아이콘 고르기) */
+  kind: 'month' | 'weekday' | 'hour' | 'fee' | 'menu' | 'cancel' | 'avg' | 'settle' | 'today';
+  text: string;
+}
+
+export interface SalesInsights {
+  /** 매출을 가져오는 배달앱 연결 (연결됨 · 로그인 필요 등 상태 포함) */
+  sync: { channel: ChannelKey; status: string; done: boolean; backfilledTo: string; lastAt: string | null }[];
+  hasData: boolean;
+  /** 오늘 지금까지 · 지난주 같은 요일 같은 시각까지 */
+  today: SalesPeriod & { date: string; lastWeek: SalesPeriod };
+  /** 이번 달 1일 ~ 오늘 · 지난달 같은 기간 */
+  month: SalesPeriod & { from: string; to: string; prev: SalesPeriod };
+  /** 최근 30일 (어제까지) · 그 전 30일 */
+  last30: SalesPeriod & { from: string; to: string; prev: SalesPeriod; avgOrder: number | null; prevAvgOrder: number | null };
+  /** 최근 30일 날짜별 (오늘 포함, 채널별 금액) */
+  days: { date: string; amount: number; orders: number; byChannel: Partial<Record<ChannelKey, number>> }[];
+  /** 최근 30일 배달앱별. feeRate: 정산 나온 주문 기준 (수수료 + 배달비) ÷ 결제 금액 */
+  channels: { channel: ChannelKey; label: string; amount: number; orders: number; fee: number; deliveryCost: number; settle: number; feeRate: number | null }[];
+  /** 최근 8주 요일별 하루 평균 (0 = 일요일) */
+  weekdays: { dow: number; avg: number; days: number }[];
+  /** 최근 4주 시간대별 (한국 시각 0 ~ 23시) */
+  hours: { hour: number; orders: number; amount: number }[];
+  /** 최근 30일 많이 팔린 메뉴 */
+  menus: { name: string; qty: number; amount: number }[];
+  /** 최근 30일 배달 · 포장 · 매장 금액 */
+  service: { delivery: number; takeout: number; eatin: number };
+  /** 최근 30일 취소 */
+  cancel: { count: number; amount: number; rate: number };
+  /** 오늘 이후 입금 예정 (정산 나온 주문) */
+  settle: { total: number; next: { date: string; amount: number } | null };
+  insights: SalesInsight[];
+}

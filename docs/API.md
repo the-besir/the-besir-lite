@@ -27,6 +27,7 @@
 | GET | `/stores/:id/analytics?days=30` | | `Analytics` |
 | GET | `/stores/:id/sales?from&to` | | 기간 매출(최대 1년, 기본 30일): `{ from, to, channels: [{ channel, label, orders, amount, fee, deliveryCost, settle, cancelled }], total, days: [{ date, channel, orders, amount, delivery, takeout, eatin, cancelled, fee, deliveryCost, settle }], sync: [{ channel, status, lastAt, backfilledTo, done }] }` |
 | GET | `/stores/:id/sales/orders?date&channel&cursor` | | 주문 목록 100건씩 `{ orders, next }` |
+| GET | `/stores/:id/sales/insights` | | 대시보드 매출 `SalesInsights`(packages/shared types.ts): 오늘(지난주 같은 요일 같은 시각까지와 비교) · 이번 달(지난달 같은 기간) · 최근 30일(그 전 30일, 객단가) · 날짜별 30일 · 배달앱별 수수료율 · 요일별(8주) · 시간대(4주) · 메뉴 TOP 5 · 배달/포장 · 취소 · 입금 예정 + 한 줄 인사이트 `insights: [{ kind, tone, text }]` (server/src/sales/insights.ts) |
 
 ## 수신함
 | 메서드 | 경로 | 본문 | 응답 |

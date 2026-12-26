@@ -14,6 +14,12 @@ export class SalesController {
     return this.svc.range(u, id, from, to);
   }
 
+  /** 대시보드 매출 · 인사이트 */
+  @Get('stores/:id/sales/insights')
+  insights(@CurrentUser() u: AuthUser, @Param('id') id: string) {
+    return this.svc.insights(u, id);
+  }
+
   /** 주문 목록 (?date=YYYY-MM-DD&channel=bm&cursor=) */
   @Get('stores/:id/sales/orders')
   orders(

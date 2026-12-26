@@ -14,6 +14,7 @@ import type {
   ConsentState,
   Connection,
   HomeSummary,
+  SalesInsights,
   InboxCounts,
   InboxItem,
   InboxQuery,
@@ -61,6 +62,7 @@ export interface Api {
   createStore(v: { name: string; industry: Industry; address: string; placeId: string | null }): Promise<Store>;
   updateStore(id: string, v: Partial<Store>): Promise<Store>;
   home(storeId: string): Promise<HomeSummary>;
+  salesInsights(storeId: string): Promise<SalesInsights>;
   analytics(storeId: string, days: number): Promise<Analytics>;
   inbox(storeId: string, q: InboxQuery): Promise<{ items: InboxItem[]; counts: InboxCounts }>;
   reply(itemId: string, body: string): Promise<InboxItem>;
@@ -144,6 +146,7 @@ const serverApi: Api = {
   createStore: (v) => call('POST', '/stores', v),
   updateStore: (id, v) => call('PATCH', `/stores/${id}`, v),
   home: (id) => call('GET', `/stores/${id}/home`),
+  salesInsights: (id) => call('GET', `/stores/${id}/sales/insights`),
   analytics: (id, days) => call('GET', `/stores/${id}/analytics${qs({ days })}`),
   inbox: (id, q) => call('GET', `/stores/${id}/inbox${qs({ ...q })}`),
   reply: (itemId, body) => call('POST', `/inbox/${itemId}/reply`, { body }),

@@ -5,7 +5,7 @@
  */
 import { isPaidPlan, planOf, PLANS, type Store } from '@lite/shared';
 import { Avatar, Badge, Button, Sheet, cn } from '@lite/ui';
-import { BarChart3, Bell, Check, ChevronDown, ChevronRight, Home, LogOut, MessageCircle, MessageSquareText, Plus, Settings, Sparkles, Store as StoreIcon, SquarePen } from 'lucide-react';
+import { BarChart3, Bell, Check, ChevronDown, ChevronRight, Home, LayoutDashboard, LogOut, MessageCircle, MessageSquareText, Plus, Settings, Sparkles, Store as StoreIcon, SquarePen } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
@@ -17,7 +17,7 @@ import { Logo } from './logo';
 type NavItem = { href: string; label: string; short?: string; icon: typeof Home; badge?: 'review' | 'comment'; desktopOnly?: boolean };
 
 const NAV: NavItem[] = [
-  { href: '/', label: '홈', icon: Home },
+  { href: '/', label: '대시보드', icon: LayoutDashboard },
   { href: '/inbox', label: '리뷰함', short: '리뷰', icon: MessageSquareText, badge: 'review' },
   { href: '/comments', label: '댓글함', short: '댓글', icon: MessageCircle, badge: 'comment' },
   { href: '/posts', label: '게시물', icon: SquarePen },

@@ -8,6 +8,7 @@ import { dbDate, kstDate } from '../common/kst';
 import { JobsService } from '../jobs/jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { J } from '../prisma/json';
+import { buildInsights } from './insights';
 import { parseSales, type SaleRow } from './parse';
 import { addDays, afterChunk, initialState, liveRange, nextChunk, readState, recentRange } from './plan';
 
@@ -262,6 +263,51 @@ export class SalesService {
         };
       }),
     };
+  }
+
+  /** 대시보드 매출: 오늘 · 이번 달 · 최근 30일 · 요일 · 시간대 · 메뉴 · 배달앱별 수수료 · 정산 예정 + 한 줄 인사이트 */
+  async insights(u: AuthUser, storeId: string) {
+    await this.access.store(u, storeId);
+    const today = kstDate();
+    const monthFrom = `${today.slice(0, 7)}-01`;
+    const prevMonthFrom = addDays(monthFrom, -1).slice(0, 7) + '-01';
+    const dailyFrom = prevMonthFrom < addDays(today, -59) ? prevMonthFrom : addDays(today, -59);
+    const [daily, orders, upcoming, conns] = await Promise.all([
+      this.prisma.salesDaily.findMany({
+        where: { storeId, date: { gte: dbDate(dailyFrom), lte: dbDate(today) } },
+        select: { date: true, channel: true, orders: true, amount: true },
+      }),
+      this.prisma.salesOrder.findMany({
+        where: { storeId, date: { gte: dbDate(addDays(today, -29)), lte: dbDate(today) } },
+        select: { channel: true, date: true, orderedAt: true, status: true, service: true, payAmount: true, fee: true, deliveryCost: true, settleAmount: true, items: true },
+      }),
+      this.prisma.salesOrder.groupBy({
+        by: ['settleDate'],
+        where: { storeId, status: 'done', settleDate: { gte: dbDate(today) }, settleAmount: { not: null } },
+        _sum: { settleAmount: true },
+      }),
+      this.prisma.connection.findMany({ where: { storeId, channel: { in: DELIVERY_SALES } } }),
+    ]);
+    const ymd = (d: Date) => d.toISOString().slice(0, 10);
+    return buildInsights({
+      today,
+      now: Date.now(),
+      daily: daily.map((r) => ({ ...r, date: ymd(r.date) })),
+      orders: orders.map((o) => ({ ...o, date: ymd(o.date), orderedAt: o.orderedAt.getTime() })),
+      upcoming: upcoming.filter((g) => g.settleDate).map((g) => ({ date: ymd(g.settleDate!), amount: g._sum.settleAmount ?? 0 })),
+      sync: conns
+        .filter((c) => c.status !== 'none')
+        .map((c) => {
+          const s = readState(c.salesState, today);
+          return {
+            channel: c.channel as ChannelKey,
+            status: c.status,
+            lastAt: s.lastAt ?? null,
+            backfilledTo: s.doneAt ? s.floor : addDays(s.backTo, 1),
+            done: !!s.doneAt,
+          };
+        }),
+    });
   }
 
   /** 주문 목록 (최근 것 먼저, 100건씩) */

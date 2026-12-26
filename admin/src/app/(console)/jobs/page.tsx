@@ -134,7 +134,7 @@ function Actions({ j, onShot, onRetry }: { j: JobRow; onShot: (j: JobRow) => voi
           <ImageIcon className="size-3.5" /> 화면
         </Button>
       )}
-      <Button size="sm" variant="soft" onClick={() => onRetry(j)}>
+      <Button size="sm" variant="secondary" onClick={() => onRetry(j)}>
         <RotateCcw className="size-3.5" /> 다시
       </Button>
     </span>

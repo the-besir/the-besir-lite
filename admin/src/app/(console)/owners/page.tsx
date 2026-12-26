@@ -72,7 +72,7 @@ export default function OwnersPage() {
           ]}
           mobile={(o) => (
             <div className="flex items-center gap-3">
-              <Avatar name={o.name} size={40} />
+              <Avatar name={o.name} size={32} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
                   <span className="font-semibold">{o.name}</span>

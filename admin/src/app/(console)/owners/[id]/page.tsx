@@ -38,7 +38,7 @@ export default function OwnerDetail({ params }: { params: Promise<{ id: string }
           <div className="flex flex-col gap-4">
             <Card className="p-5">
               <div className="flex items-center gap-3">
-                <Avatar name={data.owner.name} size={52} />
+                <Avatar name={data.owner.name} size={48} />
                 <div>
                   <div className="text-lg font-bold">{data.owner.name}</div>
                   <div className="text-xs text-ink-3">가입 {dateTime(data.owner.createdAt)}</div>
@@ -61,7 +61,7 @@ export default function OwnerDetail({ params }: { params: Promise<{ id: string }
               </div>
               <div className="mt-1 text-sm text-ink-3">월 {won(planOf(data.owner.plan).monthly)} · 마지막 사용 {data.owner.lastActiveAt ? ago(data.owner.lastActiveAt) : '-'}</div>
               {data.owner.plan !== 'free' && (
-                <Button size="sm" variant="outline" className="mt-3" loading={resetting} onClick={reset}>
+                <Button size="sm" variant="secondary" className="mt-3" loading={resetting} onClick={reset}>
                   결제 전으로 돌리기 (시험용)
                 </Button>
               )}

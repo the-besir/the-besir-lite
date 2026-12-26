@@ -437,11 +437,11 @@ function PostSheet({ edit, nextOrder, onClose }: { edit: PostTemplate | 'new' | 
               <span className="text-[13px] font-semibold text-ink-2">글자 자리 {v.slots.length}/8</span>
               <div className="flex gap-1.5">
                 {!v.slots.some((s) => s.key === 'storeName') && (
-                  <Button size="sm" variant="soft" disabled={v.slots.length >= 8} onClick={() => set('slots', [...v.slots, { ...STORE_SLOT }])}>
+                  <Button size="sm" variant="secondary" disabled={v.slots.length >= 8} onClick={() => set('slots', [...v.slots, { ...STORE_SLOT }])}>
                     <Store className="size-3.5" /> 매장 이름 자리
                   </Button>
                 )}
-                <Button size="sm" variant="outline" disabled={v.slots.length >= 8} onClick={() => set('slots', [...v.slots, newSlot(v.slots.map((s) => s.key))])}>
+                <Button size="sm" variant="secondary" disabled={v.slots.length >= 8} onClick={() => set('slots', [...v.slots, newSlot(v.slots.map((s) => s.key))])}>
                   <Plus className="size-3.5" /> 자리 추가
                 </Button>
               </div>
@@ -578,7 +578,7 @@ function SlotEditor({ s, err, onChange, onRemove }: { s: TemplateSlot; err: stri
         <div>
           <span className="mb-1 block text-xs text-ink-3">줄 맞춤</span>
           <Segmented
-            size="sm"
+
             value={s.align}
             onChange={(align) => onChange({ align })}
             options={[
@@ -591,7 +591,7 @@ function SlotEditor({ s, err, onChange, onRemove }: { s: TemplateSlot; err: stri
         <div>
           <span className="mb-1 block text-xs text-ink-3">굵기</span>
           <Segmented
-            size="sm"
+
             value={String(s.weight) as '400' | '700' | '900'}
             onChange={(x) => onChange({ weight: Number(x) as 400 | 700 | 900 })}
             options={[

@@ -79,6 +79,7 @@ export function toConnection(c: Connection): ConnView {
       c.status === 'challenge' && ch
         ? { type: ch.type, image: ch.image ?? null, message: ch.message, expiresAt: ch.expiresAt }
         : null,
+    pos: c.channel === 'pos' ? { vendor: c.posVendor, vendorName: null, siteUrl: c.siteUrl } : null,
   };
 }
 

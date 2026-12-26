@@ -70,3 +70,27 @@ model SalesDaily {
 
   @@unique([storeId, channel, date])
 }
+
+/// POS 종류 (라이트 매출). 수집기(the-besir-collector src/pos-lite/vendors/<key>.ts)에 연동 코드가 있으면 ready.
+/// 사장님이 처음 보는 POS 사이트를 넣으면 requested 로 생기고, 맥미니 builder 가 연동 코드를 만들어 올리면 ready
+model PosVendor {
+  /// 수집기 연동 파일 이름 (영문 소문자 · 숫자 · -)
+  key        String    @id
+  name       String
+  /// 접속 사이트 호스트 (사장님이 넣은 주소로 찾는다)
+  hosts      String[]  @default([])
+  /// 로그인 화면 주소 (앱 입력칸 기본값)
+  loginUrl   String?
+  /// requested(신청) · building(자동 개발 중) · ready · failed
+  status     String    @default("requested")
+  /// 자동 개발 결과 요약 · 실패 이유
+  note       String?
+  /// 마지막 자동 개발 작업 · 올린 커밋
+  buildJobId String?
+  commit     String?
+  builtAt    DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([status])
+}

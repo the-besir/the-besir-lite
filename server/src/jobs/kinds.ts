@@ -20,8 +20,11 @@ export const BROWSER_KINDS = [
     `delivery.${c}.review-reply`,
     `delivery.${c}.sales`,
   ]),
+  /** POS 매출 (라이트): 로그인 · 기간 영수증. 연동 코드는 수집기 src/pos-lite/vendors/<PosVendor.key>.ts */
   'pos.login',
-  'pos.daily',
+  'pos.sales',
+  /** 처음 보는 POS: 맥미니 builder 가 Claude Code 로 연동 코드를 만들어 수집기 레포에 올리고 수집기를 다시 띄운다 */
+  'pos.build',
   'profile.delete',
 ] as const;
 
@@ -42,6 +45,7 @@ export function browserPriority(kind: string): number {
   if (kind.endsWith('.review-reply')) return 2;
   if (kind.endsWith('reviews')) return 3;
   if (kind === 'profile.delete') return 5;
+  if (kind === 'pos.build') return 7;
   return 4;
 }
 
@@ -64,7 +68,7 @@ export function kindFor(ch: ChannelKey, action: Action): string | null {
   if ((DELIVERY as readonly string[]).includes(ch))
     return action === 'stats' ? null : `delivery.${ch}.${action}`;
   if (ch === 'pos')
-    return action === 'login' ? 'pos.login' : action === 'stats' ? 'pos.daily' : null;
+    return action === 'login' ? 'pos.login' : null;
   return null;
 }
 

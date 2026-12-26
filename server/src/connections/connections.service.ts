@@ -51,9 +51,13 @@ export class ConnectionsService {
     await this.access.store(u, storeId);
     const L = await this.prisma.connection.findMany({ where: { storeId } });
     const by = new Map(L.map((c) => [c.channel, c]));
+    const pos = by.get('pos');
+    const vendor = pos?.posVendor ? await this.prisma.posVendor.findUnique({ where: { key: pos.posVendor } }) : null;
     return CHANNEL_KEYS.map((ch) => {
       const c = by.get(ch);
-      return c ? toConnection(c) : emptyConnection(storeId, ch);
+      if (!c) return emptyConnection(storeId, ch);
+      const v = toConnection(c);
+      return ch === 'pos' && v.pos ? { ...v, pos: { ...v.pos, vendorName: vendor?.name ?? null } } : v;
     });
   }
 
@@ -68,6 +72,7 @@ export class ConnectionsService {
     if (!(channel in CHANNELS)) throw new BadRequestException('모르는 채널이에요.');
     const ch = channel as ChannelKey;
     const meta = CHANNELS[ch];
+    if (ch === 'pos') throw new BadRequestException('POS 는 접속 사이트 주소까지 넣어 연결해 주세요.');
     if (meta.auth !== 'password') throw new BadRequestException(`${josa(meta.label, '은/는')} 로그인 버튼으로 연결해 주세요.`);
     if (!channelsUpTo(litePhase()).some((c) => c.key === ch) && !hasDeliverySales(ch)) throw new BadRequestException(`${meta.label} 연결은 아직 준비 중이에요.`);
     const plan = await this.account.setupPlan(store.ownerId);
@@ -102,6 +107,7 @@ export class ConnectionsService {
     const ch = conn.channel as ChannelKey;
     if (CHANNELS[ch]?.auth !== 'password') throw new BadRequestException('로그인 버튼으로 다시 연결해 주세요.');
     if (!conn.usernameEnc || !conn.passwordEnc) throw new BadRequestException('아이디 · 비밀번호를 다시 넣어 주세요.');
+    if (conn.status === 'pending') throw new BadRequestException('POS 연동을 준비하고 있어요. 준비되면 바로 로그인해요.');
     const kind = kindFor(ch, 'login');
     if (!kind) throw new BadRequestException('이 채널은 연결할 수 없어요.');
     await this.jobs.cancelForConnection(conn.id);

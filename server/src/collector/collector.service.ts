@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { CHANNELS, DELIVERY_SALES, type ChannelKey } from '@lite/shared';
+import { CHANNELS, SALES_CHANNELS, type ChannelKey } from '@lite/shared';
 import { Prisma, type Job, type Worker } from '@prisma/client';
 import { AiPlanner } from '../ai/ai-planner.service';
 import { effectivePlan } from '../billing/limits';
@@ -18,6 +18,7 @@ import {
   kindFor,
 } from '../jobs/kinds';
 import { NotificationsService } from '../notifications/notifications.service';
+import { PosService } from '../pos/pos.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { J } from '../prisma/json';
 import { isSalesKind, SalesService } from '../sales/sales.service';
@@ -41,6 +42,7 @@ export class CollectorService {
     private readonly storage: StorageService,
     private readonly places: NaverPlacesService,
     private readonly sales: SalesService,
+    private readonly pos: PosService,
   ) {}
 
   async heartbeat(w: Worker, d: {
@@ -96,7 +98,8 @@ export class CollectorService {
   private async paramsFor(w: Worker, j: Job): Promise<P | null> {
     const base = (j.params ?? {}) as P;
     if (!j.connectionId) {
-      if (j.kind === 'naver.public-reviews') return base;
+      // POS 연동 코드 만들기: 시험할 사장님 계정을 붙인다 (없으면 건너뜀)
+      if (j.kind === 'pos.build') return this.pos.buildParams(j);
       return base;
     }
     const c = await this.prisma.connection.findUnique({ where: { id: j.connectionId }, include: { store: true } });
@@ -110,6 +113,12 @@ export class CollectorService {
       profile: profileOf(c.id),
     };
     if (c.sessionEnc && c.sessionWorkerId !== w.id) p.session = tryDecrypt(c.sessionEnc);
+    // POS: 어느 연동 코드(수집기 src/pos-lite/vendors/<vendor>.ts)로 어느 사이트에 들어갈지
+    if (c.channel === 'pos') {
+      if (!c.posVendor || c.status === 'pending') return null;
+      p.vendor = c.posVendor;
+      p.site = c.siteUrl;
+    }
     // 배달앱 매출: 로그인이 풀렸으면(요기요 · 배달특급은 세션 쿠키) 맥미니가 다시 로그인할 수 있게 계정을 붙인다
     if (isLoginKind(j.kind) || isSalesKind(j.kind)) {
       p.username = decryptField(c.usernameEnc);
@@ -164,8 +173,8 @@ export class CollectorService {
         data: { status: 'connected', error: null, challenge: Prisma.DbNull, nextCollectAt: new Date() },
         include: { store: true },
       });
-      // 배달앱: 3년치 채우기 + 10분마다 실시간 매출 (리뷰는 아직)
-      if (DELIVERY_SALES.includes(c.channel as ChannelKey)) {
+      // 배달앱 · POS: 3년치 채우기 + 10분마다 실시간 매출 (리뷰는 아직)
+      if (SALES_CHANNELS.includes(c.channel as ChannelKey)) {
         await this.sales.start(c);
         return { shops: (result.shops as unknown[] | undefined)?.length ?? 0 };
       }
@@ -182,6 +191,7 @@ export class CollectorService {
       return sync ? { places: (result.places as unknown[] | undefined)?.length ?? 0, created: sync.created, skipped: sync.skipped } : {};
     }
     if (isSalesKind(j.kind)) return this.sales.handleDone(j, result);
+    if (j.kind === 'pos.build') return this.pos.buildDone(j, result);
     if (isReviewsKind(j.kind)) {
       const storeId = (p.storeId as string | undefined) ?? j.storeId;
       if (!storeId || !ch) return {};
@@ -280,6 +290,7 @@ export class CollectorService {
     const retry = (d.retry ?? true) && !d.needsLogin && !isReplyKind(j.kind) && !isLoginKind(j.kind);
     const final = await this.jobs.fail(j.id, d.error, retry, { screenshot: shot });
     const p = (j.params ?? {}) as P;
+    if (final && j.kind === 'pos.build') await this.pos.buildFailed(j, d.error);
     if (j.connectionId && (d.needsLogin || (final && isLoginKind(j.kind)))) {
       const c = await this.prisma.connection.update({
         where: { id: j.connectionId },

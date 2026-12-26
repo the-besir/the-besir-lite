@@ -56,6 +56,8 @@
 |---|---|---|---|
 | GET | `/stores/:id/connections` | | `Connection[]` (모든 채널, 없으면 status none) |
 | POST | `/stores/:id/connections/:channel` | `{ username, password }` (mac 채널) | `Connection` (connecting) — 서버가 `*.login` 작업을 쌓는다 |
+| GET | `/pos/vendors` | | `PosVendorOption[]` 연동 코드가 있는 POS |
+| POST | `/stores/:id/pos` | `{ username, password, siteUrl, vendor? \| vendorName? }` | `Connection` — 연동된 POS 면 connecting(`pos.login`), 처음 보는 POS 면 **pending** + `PosVendor` 신청 + `pos.build` |
 | GET | `/connections/:id` | | `Connection` (화면은 2초마다. challenge 면 인증 화면) |
 | POST | `/connections/:id/challenge` | `{ answer }` (approve 는 빈 값) | `Connection` |
 | GET | `/oauth/:channel/start?storeId=` (ig · th) | | Meta 로그인으로 이동 |
@@ -129,3 +131,10 @@
 - `.sales` params `{ mode: live | recent | back, from, to }` (한국 날짜). 실시간은 10분마다 어제 ~ 오늘(루틴 `sales.collect`), 최근 다시 읽기는 매일 04:40 8일 전 ~ 2일 전(`sales.recheck`, 정산 반영), 채우기는 3년 전까지 거꾸로 배민 31일 · 요기요 90일 · 배달특급 365일씩. 채우기 한 구간이 끝나면 다음 구간을 바로 쌓는다.
 - 결과 `{ from, to, shops, orders: [SaleOrder], beforeLimit? }`. `SaleOrder` = `{ externalId, shopId, orderedAt(+09:00), status: done|cancelled|progress, service: delivery|takeout|eatin|other, payMethod, menuAmount, discount, deliveryTip, payAmount, fee, deliveryCost, settleAmount, settleDate, items: [{ name, qty, amount, options }], detail }` (수수료 · 배달비는 양수, 정산 전이면 null). `beforeLimit: true` 는 사이트가 더 옛날을 주지 않는다는 뜻(요기요 2년)이라 채우기를 끝낸다.
 - 서버는 `SalesOrder`(매장 · 채널 · 주문번호로 하나, 한 번 받은 정산은 비어 와도 지우지 않음)에 넣고 그 날짜들의 `SalesDaily`(채널별 일 합계: 완료 건 · 결제액 · 배달/포장/매장 · 취소 · 수수료 · 배달비 · 입금)를 다시 계산한다. POS 매출도 같은 표에 `channel = pos` 로 넣어 배달 · 포스를 나눠 본다.
+
+
+### POS 매출 (`pos.login` · `pos.sales` · `pos.build`, 2026-12-26)
+
+- `pos.login` · `pos.sales` params 에 `vendor`(PosVendor.key = 수집기 `src/pos-lite/vendors/<vendor>.ts`) · `site`(사장님이 넣은 접속 사이트) · 아이디 · 비밀번호가 붙는다. 결과는 배달앱 매출과 같은 `{ from, to, shops, orders, beforeLimit? }` (영수증 한 장 = 주문 한 건, channel `pos`). 한 번에 31일, 3년치 채우기 + 10분마다
+- `pos.build` (connectionId 없음, 임대 2시간): params `{ vendor, name, siteUrl, hosts, connectionId, username, password }` — 그 POS 를 기다리는 연결 중 하나의 계정. 맥미니 builder 가 연동을 만들어 수집기 레포에 올리고 수집기를 다시 띄운 뒤 done `{ vendor, name, hosts, loginUrl, commit, summary }` → 서버가 PosVendor 를 ready 로 바꾸고 pending 연결마다 `pos.login`. 실패하면 PosVendor failed (운영자 콘솔 › POS 신청에서 다시)
+- 운영자: `GET /admin/pos-vendors` · `POST /admin/pos-vendors/:key/build` · `PATCH /admin/pos-vendors/:key { name?, status?: ready | failed, note? }`

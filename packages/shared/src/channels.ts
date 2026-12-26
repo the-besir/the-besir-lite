@@ -46,3 +46,7 @@ export function channelsUpTo(phase: 1 | 2 | 3): ChannelMeta[] {
  */
 export const DELIVERY_SALES: ChannelKey[] = ['bm', 'cpe', 'ygy', 'bdtg'];
 export const hasDeliverySales = (ch: string) => (DELIVERY_SALES as string[]).includes(ch);
+
+/** 매출을 가져오는 채널 (배달앱 + POS). POS 도 LITE_PHASE 와 상관없이 연결할 수 있다 */
+export const SALES_CHANNELS: ChannelKey[] = [...DELIVERY_SALES, 'pos'];
+export const hasSales = (ch: string) => (SALES_CHANNELS as string[]).includes(ch);

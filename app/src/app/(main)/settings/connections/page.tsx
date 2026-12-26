@@ -20,7 +20,7 @@ const DESC: Record<ChannelKey, string> = {
   ygy: '주문 · 매출 가져오기 (리뷰는 곧)',
   bdtg: '주문 · 매출 가져오기 (리뷰는 곧)',
   ddg: '땡겨요 리뷰 답글',
-  pos: '어제 매출 · 메뉴별 판매 보기',
+  pos: '홀 매출 · 영수증 가져오기 (POS 관리자 사이트)',
 };
 
 function StatusBadge({ c }: { c: Connection }) {
@@ -35,6 +35,8 @@ function StatusBadge({ c }: { c: Connection }) {
       return <Badge tone="bad" dot>다시 로그인</Badge>;
     case 'error':
       return <Badge tone="bad" dot>오류</Badge>;
+    case 'pending':
+      return <Badge tone="info" dot>연동 준비 중</Badge>;
     default:
       return null;
   }
@@ -83,7 +85,7 @@ export default function ConnectionsPage() {
   const groups: { title: string; keys: ChannelKey[]; soon?: string }[] = [
     { title: '리뷰 · SNS', keys: ['naver', 'ig', 'th'] },
     { title: '배달앱', keys: ['bm', 'cpe', 'ygy', 'bdtg', 'ddg'] },
-    { title: '포스(POS)', keys: ['pos'], soon: '곧 열려요' },
+    { title: '포스(POS)', keys: ['pos'] },
   ];
 
   return (
@@ -101,7 +103,7 @@ export default function ConnectionsPage() {
                 : g.keys.map((k) => {
                     const c = q.data!.find((x) => x.channel === k)!;
                     const meta = CHANNELS[k];
-                    // 배달앱은 매출을 가져올 수 있는 곳(배민 · 쿠팡이츠 · 요기요 · 배달특급)만 연다, 포스는 곧
+                    // 배달앱은 매출을 가져올 수 있는 곳(배민 · 쿠팡이츠 · 요기요 · 배달특급)만 연다
                     const locked = !!g.soon || (CHANNELS[k].phase === 2 && !hasDeliverySales(k));
                     return (
                       <div key={k} className="flex min-h-16 items-center gap-3 py-4">
@@ -113,7 +115,9 @@ export default function ConnectionsPage() {
                           </div>
                           <p className="mt-0.5 text-label text-ink-2">
                             {c.status === 'connected'
-                              ? `${c.account ?? ''} · ${ago(c.lastSyncAt)} 동기화`
+                              ? `${c.pos?.vendorName ? `${c.pos.vendorName} · ` : ''}${c.account ?? ''} · ${ago(c.lastSyncAt)} 동기화`
+                              : c.status === 'pending'
+                                ? `${c.pos?.vendorName ?? 'POS'} 연동을 준비하고 있어요. 끝나면 알려 드려요`
                               : c.status === 'needs_login' || c.status === 'error'
                                 ? (c.error ?? '비밀번호가 바뀌었거나 로그인이 풀렸어요')
                                 : DESC[k]}
@@ -137,7 +141,7 @@ export default function ConnectionsPage() {
                           )
                         ) : (
                           <Button size="sm" variant={c.status === 'challenge' || c.status === 'needs_login' || c.status === 'error' ? 'primary' : 'dark'} onClick={() => setSheet(k)}>
-                            {c.status === 'challenge' ? '인증하기' : c.status === 'connecting' ? '보기' : c.status === 'needs_login' || c.status === 'error' ? '다시 연결' : '연결'}
+                            {c.status === 'challenge' ? '인증하기' : c.status === 'connecting' || c.status === 'pending' ? '보기' : c.status === 'needs_login' || c.status === 'error' ? '다시 연결' : '연결'}
                           </Button>
                         )}
                       </div>
@@ -178,7 +182,7 @@ export default function ConnectionsPage() {
           </div>
         }
       >
-        <p className="text-base text-ink-2">저장된 로그인 정보를 바로 지우고, 새 {off && hasDeliverySales(off.channel) ? '주문 · 매출을' : '리뷰를'} 더 가져오지 않아요. 이미 가져온 것은 남아 있어요.</p>
+        <p className="text-base text-ink-2">저장된 로그인 정보를 바로 지우고, 새 {off && (hasDeliverySales(off.channel) || off.channel === 'pos') ? '주문 · 매출을' : '리뷰를'} 더 가져오지 않아요. 이미 가져온 것은 남아 있어요.</p>
       </Sheet>
     </div>
   );

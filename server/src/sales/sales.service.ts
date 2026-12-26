@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import { CHANNELS, DELIVERY_SALES, type ChannelKey } from '@lite/shared';
+import { CHANNELS, SALES_CHANNELS, type ChannelKey } from '@lite/shared';
 import { Prisma, type Connection, type Job } from '@prisma/client';
 import type { AuthUser } from '../auth/auth.types';
 import { StoreAccess } from '../auth/store-access';
@@ -12,15 +12,16 @@ import { buildInsights } from './insights';
 import { parseSales, type SaleRow } from './parse';
 import { addDays, afterChunk, initialState, liveRange, nextChunk, readState, recentRange } from './plan';
 
-const salesKind = (ch: string) => `delivery.${ch}.sales`;
-export const isSalesKind = (k: string) => /^delivery\.\w+\.sales$/.test(k);
+/** 배달앱은 delivery.<채널>.sales, POS 는 pos.sales (POS 종류는 연결의 posVendor 로 수집기가 고른다) */
+const salesKind = (ch: string) => (ch === 'pos' ? 'pos.sales' : `delivery.${ch}.sales`);
+export const isSalesKind = (k: string) => k === 'pos.sales' || /^delivery\.\w+\.sales$/.test(k);
 
 /** 우선순위: 로그인 1 · 답글 2 · 리뷰 3 · 실시간 매출 4 · 최근 다시 읽기 5 · 3년 채우기 6 */
 const PRIORITY = { live: 4, recent: 5, back: 6 } as const;
 type Mode = keyof typeof PRIORITY;
 
 /**
- * 배달앱 매출 (배민 · 요기요 · 배달특급): 맥미니가 사장님 사이트에서 읽어 온 주문을 저장하고 일별로 다시 계산한다.
+ * 배달앱 · POS 매출 (배민 · 요기요 · 배달특급 · 쿠팡이츠 · POS): 맥미니가 사장님 사이트에서 읽어 온 주문을 저장하고 일별로 다시 계산한다.
  * 연결하면 3년치를 거꾸로 채우고, 그 뒤로는 10분마다 어제 ~ 오늘을 다시 읽는다.
  */
 @Injectable()
@@ -50,7 +51,7 @@ export class SalesService {
 
   /** 연결(로그인)이 끝났을 때: 처음이면 채우기 상태를 만들고 바로 실시간 + 첫 채우기 */
   async start(c: Connection, now = new Date()) {
-    if (!(DELIVERY_SALES as string[]).includes(c.channel)) return;
+    if (!(SALES_CHANNELS as string[]).includes(c.channel)) return;
     const today = kstDate(now);
     const st = c.salesState ? readState(c.salesState, today) : initialState(today);
     if (!c.salesState) await this.prisma.connection.update({ where: { id: c.id }, data: { salesState: J(st) } });
@@ -62,7 +63,7 @@ export class SalesService {
   /** 10분마다: 연결된 배달앱마다 실시간 매출, 채우기가 남았으면 다음 구간 (이미 쌓여 있으면 하나로) */
   async schedule(now = new Date()) {
     const L = await this.prisma.connection.findMany({
-      where: { status: 'connected', channel: { in: DELIVERY_SALES }, store: { deletedAt: null } },
+      where: { status: 'connected', channel: { in: SALES_CHANNELS }, store: { deletedAt: null } },
       take: 2000,
     });
     const today = kstDate(now);
@@ -83,7 +84,7 @@ export class SalesService {
   /** 매일 새벽: 지난 주 다시 읽기 (정산 · 부분 취소 반영) */
   async recheck(now = new Date()) {
     const L = await this.prisma.connection.findMany({
-      where: { status: 'connected', channel: { in: DELIVERY_SALES }, store: { deletedAt: null } },
+      where: { status: 'connected', channel: { in: SALES_CHANNELS }, store: { deletedAt: null } },
       select: { id: true, storeId: true, channel: true },
       take: 2000,
     });
@@ -229,7 +230,7 @@ export class SalesService {
       byChannel.set(r.channel, cur);
     }
     const conns = await this.prisma.connection.findMany({
-      where: { storeId, channel: { in: DELIVERY_SALES } },
+      where: { storeId, channel: { in: SALES_CHANNELS } },
     });
     return {
       from: f,
@@ -320,7 +321,7 @@ export class SalesService {
         where: { storeId, status: 'done', settleDate: { gte: dbDate(today) }, settleAmount: { not: null } },
         _sum: { settleAmount: true },
       }),
-      this.prisma.connection.findMany({ where: { storeId, channel: { in: DELIVERY_SALES } } }),
+      this.prisma.connection.findMany({ where: { storeId, channel: { in: SALES_CHANNELS } } }),
     ]);
     const ymd = (d: Date) => d.toISOString().slice(0, 10);
     return buildInsights({

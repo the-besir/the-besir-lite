@@ -19,6 +19,8 @@ import { InboxController } from './inbox/inbox.controller';
 import { InboxService } from './inbox/inbox.service';
 import { NotificationsController } from './notifications/notifications.controller';
 import { PostsController } from './posts/posts.controller';
+import { AdminPosController, PosController } from './pos/pos.controller';
+import { PosService } from './pos/pos.service';
 import { PostsService } from './posts/posts.service';
 import { VideoRenderer } from './posts/video-render';
 import { LiteRoutines } from './routines/lite-routines';
@@ -49,9 +51,12 @@ import { TemplatesService } from './templates/templates.service';
     TemplatesController,
     AdminTemplatesController,
     SalesController,
+    PosController,
+    AdminPosController,
   ],
   providers: [
     StoresService,
+    PosService,
     HomeService,
     NaverPlacesService,
     InboxService,

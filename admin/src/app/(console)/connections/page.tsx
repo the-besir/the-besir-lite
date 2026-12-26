@@ -31,7 +31,7 @@ export default function ConnectionsPage() {
           </Chip>
         ))}
         <span className="mx-1 w-px shrink-0 bg-line" />
-        {(['all', 'naver', 'ig', 'th'] as const).map((c) => (
+        {(['all', 'naver', 'ig', 'th', 'pos'] as const).map((c) => (
           <Chip key={c} active={channel === c} onClick={() => setChannel(c)}>
             {c === 'all' ? '모든 채널' : CHANNELS[c].short}
           </Chip>

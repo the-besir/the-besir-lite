@@ -31,6 +31,8 @@ enum ConnStatus {
   connected
   needs_login
   error
+  /// POS: 처음 보는 POS 라 수집기가 연동 코드를 만드는 중 (PosVendor)
+  pending
 }
 
 /// 사장님 외부 계정 (채널마다 하나). 비번 · 토큰 · 세션은 DATA_ENCRYPTION_KEY 로 암호화
@@ -61,6 +63,9 @@ model Connection {
   nextCollectAt   DateTime?
   /// 배달앱 매출 수집 상태 { backTo, floor, doneAt, lastAt, orders } (backTo: 거꾸로 채울 다음 구간의 끝 날짜)
   salesState      Json?
+  /// POS: 종류 (PosVendor.key) · 사장님이 넣은 접속 사이트 주소
+  posVendor       String?
+  siteUrl         String?
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
 

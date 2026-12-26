@@ -5,6 +5,8 @@ import { J } from '../prisma/json';
 import { canLease, needsAssign } from './lease-rules';
 
 export const LEASE_SECONDS = 600;
+/** POS 연동 코드 만들기 (pos.build) 는 Claude Code 가 사이트를 조사 · 시험하느라 오래 걸린다 */
+export const BUILD_LEASE_SECONDS = 2 * 3600;
 
 export interface EnqueueOptions {
   queue?: 'browser' | 'ai';
@@ -68,7 +70,7 @@ export class JobsService {
     const rows = await this.prisma.$queryRaw<{ id: string }[]>`
       UPDATE "Job" SET state = 'leased'::"JobState",
           "workerId" = ${workerId},
-          "leaseUntil" = now() + make_interval(secs => ${LEASE_SECONDS}),
+          "leaseUntil" = now() + make_interval(secs => CASE WHEN kind = 'pos.build' THEN ${BUILD_LEASE_SECONDS} ELSE ${LEASE_SECONDS} END),
           attempts = attempts + 1,
           "startedAt" = COALESCE("startedAt", now())
       WHERE id IN (

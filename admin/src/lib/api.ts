@@ -2,7 +2,7 @@
 
 /** 운영자 콘솔 API (docs/API.md '운영자') */
 import { compressImage, compressedName } from '@lite/ui';
-import type { AdminConnection, AdminOwner, AdminSummary, AiUsageRow, Connection, JobRow, Payment, PlanKey, PostTemplate, Store, SubscriptionStatus, ToneTemplate, Worker } from '@lite/shared';
+import type { AdminConnection, AdminPosVendor, AdminOwner, AdminSummary, AiUsageRow, Connection, JobRow, Payment, PlanKey, PostTemplate, Store, SubscriptionStatus, ToneTemplate, Worker } from '@lite/shared';
 
 export interface OwnerDetail {
   owner: AdminOwner;
@@ -23,6 +23,10 @@ export interface AdminApi {
   moveConnection(id: string, workerId: string): Promise<void>;
   jobs(q: { state?: string; kind?: string }): Promise<JobRow[]>;
   retryJob(id: string): Promise<void>;
+  /** POS 신청 · 연동 (처음 보는 POS 는 맥미니가 연동 코드를 자동으로 만든다) */
+  posVendors(): Promise<AdminPosVendor[]>;
+  buildPosVendor(key: string): Promise<AdminPosVendor[]>;
+  updatePosVendor(key: string, v: { name?: string; status?: 'ready' | 'failed'; note?: string }): Promise<AdminPosVendor[]>;
   aiUsage(days: number): Promise<AiUsageRow[]>;
   payments(status?: string): Promise<Payment[]>;
   toneTemplates(): Promise<ToneTemplate[]>;
@@ -77,6 +81,9 @@ const server: AdminApi = {
   moveConnection: (id, workerId) => call('POST', `/admin/connections/${id}/move`, { workerId }),
   jobs: (q) => call('GET', `/admin/jobs${qs(q)}`),
   retryJob: (id) => call('POST', `/admin/jobs/${id}/retry`),
+  posVendors: () => call('GET', '/admin/pos-vendors'),
+  buildPosVendor: (key) => call('POST', `/admin/pos-vendors/${key}/build`),
+  updatePosVendor: (key, v) => call('PATCH', `/admin/pos-vendors/${key}`, v),
   aiUsage: (days) => call('GET', `/admin/ai-usage${qs({ days })}`),
   payments: (status) => call('GET', `/admin/payments${qs({ status })}`),
   toneTemplates: () => call('GET', '/admin/templates/tone'),

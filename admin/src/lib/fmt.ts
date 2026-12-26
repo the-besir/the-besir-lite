@@ -45,7 +45,8 @@ export const JOB_KIND: Record<string, string> = {
   'naver.public-reviews': '네이버 공개 리뷰',
   'meta.refresh': '인스타 · 스레드 토큰 갱신',
   'pos.login': 'POS 로그인',
-  'pos.daily': 'POS 매출',
+  'pos.sales': 'POS 매출',
+  'pos.build': 'POS 연동 자동 개발',
 };
 
 /** 앞으로 남은 시간: '38분' · '2시간' */
@@ -61,4 +62,5 @@ export const CONN_STATUS: Record<import('@lite/shared').ConnectionStatus, { labe
   needs_login: { label: '다시 로그인', tone: 'bad' },
   error: { label: '오류', tone: 'bad' },
   none: { label: '안 함', tone: 'neutral' },
+  pending: { label: 'POS 연동 준비 중', tone: 'info' },
 };

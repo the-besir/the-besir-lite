@@ -105,7 +105,8 @@ export type ConnectionStatus =
   | 'challenge' // 추가 인증 기다림 (앱에서 답해야 함)
   | 'connected'
   | 'needs_login' // 세션 풀림 · 비번 바뀜
-  | 'error';
+  | 'error'
+  | 'pending'; // POS: 처음 보는 POS 라 연동 코드를 만드는 중
 
 export type ChallengeType = 'approve' | 'code' | 'captcha';
 
@@ -127,6 +128,45 @@ export interface Connection {
   lastSyncAt: string | null;
   error: string | null;
   challenge: Challenge | null;
+  /** POS 연결만: 종류 · 접속 사이트 */
+  pos?: { vendor: string | null; vendorName: string | null; siteUrl: string | null } | null;
+}
+
+/* ───────── POS 종류 ───────── */
+
+/** 연동 코드가 있는 POS (앱 연결 화면의 고르기) */
+export interface PosVendorOption {
+  key: string;
+  name: string;
+  loginUrl: string | null;
+}
+
+export type PosVendorStatus = 'requested' | 'building' | 'ready' | 'failed';
+
+/** 운영자 콘솔 'POS 신청': POS 종류 + 그 POS 로 연결하려는 매장들 */
+export interface AdminPosVendor {
+  key: string;
+  name: string;
+  hosts: string[];
+  loginUrl: string | null;
+  status: PosVendorStatus;
+  note: string | null;
+  commit: string | null;
+  builtAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  /** 마지막 자동 개발 작업 */
+  job: { id: string; state: string; attempts: number; error: string | null; startedAt: string | null; finishedAt: string | null } | null;
+  requests: {
+    connectionId: string;
+    storeName: string;
+    ownerId: string;
+    ownerName: string;
+    siteUrl: string | null;
+    account: string | null;
+    status: ConnectionStatus;
+    createdAt: string;
+  }[];
 }
 
 /* ───────── 수신함 (리뷰 · 댓글) ───────── */

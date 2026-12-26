@@ -26,6 +26,7 @@ import type {
   PostChannel,
   PostMediaInput,
   PostTemplate,
+  PosVendorOption,
   ProfileInput,
   SalesOrder,
   SalesRange,
@@ -85,6 +86,9 @@ export interface Api {
   connections(storeId: string): Promise<Connection[]>;
   connect(storeId: string, channel: ChannelKey, v: { username: string; password: string }): Promise<Connection>;
   connection(id: string): Promise<Connection>;
+  /** POS: 고를 수 있는 POS (연동 코드가 있는 것) · 연결 (접속 사이트까지) */
+  posVendors(): Promise<PosVendorOption[]>;
+  connectPos(storeId: string, v: { username: string; password: string; siteUrl: string; vendor?: string; vendorName?: string }): Promise<Connection>;
   answerChallenge(id: string, answer: string): Promise<Connection>;
   relogin(id: string): Promise<Connection>;
   /** 로그인 취소 (로그인 중 · 추가 인증 기다림) */
@@ -185,6 +189,8 @@ const serverApi: Api = {
   connections: (id) => call('GET', `/stores/${id}/connections`),
   connect: (id, ch, v) => call('POST', `/stores/${id}/connections/${ch}`, v),
   connection: (id) => call('GET', `/connections/${id}`),
+  posVendors: () => call('GET', '/pos/vendors'),
+  connectPos: (storeId, v) => call('POST', `/stores/${storeId}/pos`, v),
   answerChallenge: (id, answer) => call('POST', `/connections/${id}/challenge`, { answer }),
   relogin: (id) => call('POST', `/connections/${id}/relogin`),
   cancelLogin: (id) => call('POST', `/connections/${id}/cancel`),

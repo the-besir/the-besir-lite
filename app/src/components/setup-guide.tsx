@@ -6,10 +6,9 @@
  * 카드는 등록만 하고 결제는 하지 않는다. 결제는 요금제 화면에서.
  */
 import type { SetupChannel, SetupState } from '@lite/shared';
-import { Button, Card, ChannelIcon, cn, useToast } from '@lite/ui';
-import { Check, CreditCard, Loader2, Lock } from 'lucide-react';
+import { Badge, Card, Meter, Button, ChannelIcon, cn, useToast, CreditCard, Loader, Lock } from '@lite/ui';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { registerCard, useCardReturn } from '@/lib/nicepay';
@@ -88,79 +87,70 @@ export function SetupGuide({ setup }: { setup: SetupState }) {
     }
   }
 
-  const icon: Record<StepKey, ReactNode> = {
-    card: (
-      <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
-        <CreditCard className="size-5" />
-      </span>
-    ),
-    naver: <ChannelIcon channel="naver" size={40} />,
-    ig: <ChannelIcon channel="ig" size={40} />,
-    th: <ChannelIcon channel="th" size={40} />,
-  };
-
   return (
-    <div className="mx-auto max-w-2xl">
-      <div className="mb-5 pt-2 lg:mb-7 lg:pt-0">
-        <p className="text-sm font-medium text-ink-3">{me?.name ?? '사장'}님, 환영해요</p>
-        <h1 className="mt-1 text-[26px] leading-tight font-extrabold tracking-tight lg:text-[28px]">
-          계정을 <span className="text-brand">연결</span>해 보세요
-        </h1>
-        <p className="mt-2 text-[14px] text-ink-3">연결하면 리뷰 · 댓글을 모아 오고 게시글을 올려요. 나중에 해도 돼요. ({doneCount} / 4)</p>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-brand transition-all" style={{ width: `${(doneCount / 4) * 100}%` }} />
+    <div className="max-w-2xl lg:mx-auto">
+      <div className="mb-5 pt-2 lg:mb-8 lg:pt-0">
+        <p className="text-sm text-ink-2">{me?.name ?? '사장'}님, 환영해요</p>
+        <h1 className="mt-1 text-2xl font-semibold lg:text-3xl">시작하려면 4단계만 마쳐 주세요</h1>
+        <p className="mt-2 text-sm text-ink-2">연결하면 리뷰 · 댓글을 모아 오고 게시글을 올려요. 나중에 해도 돼요.</p>
+        <div className="mt-5 flex items-center gap-3">
+          <Meter value={doneCount} max={4} className="flex-1" />
+          <span className="text-label font-medium tabular">{doneCount} / 4</span>
         </div>
       </div>
 
-      <div className="flex flex-col gap-3">
+      <ol className="flex flex-col gap-2 lg:gap-3">
         {STEPS.map((s, i) => {
           const v = st[s.key];
           const appCard = s.key === 'card' && bridge?.isApp;
+          const now = v === 'now' || v === 'wait';
           return (
-            <Card key={s.key} className={cn('flex items-center gap-4 p-4 lg:p-5', v === 'now' && s.key === firstNow && 'ring-2 ring-brand', v === 'locked' && 'opacity-55')}>
-              <div className="relative shrink-0">
-                {icon[s.key]}
-                {v === 'done' && (
-                  <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-ok text-white ring-2 ring-card">
-                    <Check className="size-3" strokeWidth={3} />
+            <li key={s.key} className={cn('rounded-2xl p-4 lg:p-5', now ? 'bg-card ring-2 ring-brand-mark ring-inset' : 'bg-block')}>
+              <div className="flex items-start gap-3">
+                {s.key === 'card' ? (
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
+                    <CreditCard className="size-5" />
                   </span>
+                ) : (
+                  <ChannelIcon channel={s.key} size={40} />
                 )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[12px] font-semibold text-ink-3">{i + 1}단계</p>
-                <p className="text-[15px] font-bold">{s.title}</p>
-                <p className="mt-0.5 text-[13px] text-ink-3">
-                  {v === 'wait'
-                    ? '네이버에 로그인하는 중이에요. 1~2분 걸려요.'
-                    : s.key === 'naver' && setup.naver === 'action'
-                      ? '인증이 더 필요해요. 눌러서 이어서 해 주세요.'
-                      : appCard
-                        ? '앱에서는 카드를 등록할 수 없어요.'
-                        : s.sub}
-                </p>
-              </div>
-              <div className="shrink-0">
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs text-ink-2">{i + 1}단계</p>
+                  <p className={cn('text-base font-semibold', v === 'locked' && 'text-ink-2')}>{s.title}</p>
+                  <p className="mt-1 text-sm text-ink-2">
+                    {v === 'wait'
+                      ? '네이버에 로그인하는 중이에요. 1~2분 걸려요.'
+                      : s.key === 'naver' && setup.naver === 'action'
+                        ? '인증이 더 필요해요. 눌러서 이어서 해 주세요.'
+                        : appCard
+                          ? '앱에서는 카드를 등록할 수 없어요.'
+                          : s.sub}
+                  </p>
+                </div>
                 {v === 'done' ? (
-                  <span className="text-[13px] font-semibold text-ok">완료</span>
+                  <Badge tone="ok" dot>
+                    완료
+                  </Badge>
                 ) : v === 'locked' ? (
-                  <Lock className="size-4 text-ink-3" />
+                  <Lock className="size-5 shrink-0 text-ink-3" aria-label="앞 단계를 먼저 해 주세요" />
                 ) : v === 'wait' ? (
-                  <Loader2 className="size-5 animate-spin text-ink-3" />
-                ) : appCard ? null : (
-                  <Button size="sm" loading={busy === s.key} onClick={() => run(s.key)}>
-                    {s.key === 'card' ? '등록하기' : s.key === 'naver' && setup.naver === 'action' ? '이어서 하기' : '연결하기'}
-                  </Button>
-                )}
+                  <Loader className="size-5 shrink-0 animate-spin text-ink-2" />
+                ) : null}
               </div>
-            </Card>
+              {v === 'now' && !appCard && (
+                <Button block className="mt-4" loading={busy === s.key} onClick={() => run(s.key)}>
+                  {s.key === 'card' ? '카드 등록하기' : s.key === 'naver' && setup.naver === 'action' ? '이어서 하기' : '연결하기'}
+                </Button>
+              )}
+            </li>
           );
         })}
-      </div>
+      </ol>
 
-      <Button className="mt-6" block size="lg" variant="soft" onClick={() => skipSetup(true)}>
+      <Button className="mt-6" block size="lg" variant="secondary" onClick={() => skipSetup(true)}>
         건너뛰고 둘러보기
       </Button>
-      <p className="mt-2 text-center text-[12px] text-ink-3">홈에서 언제든 다시 연결할 수 있어요.</p>
+      <p className="mt-2 text-center text-xs text-ink-2">대시보드에서 언제든 다시 이어 할 수 있어요.</p>
     </div>
   );
 }
@@ -171,10 +161,10 @@ export function SetupResume({ setup }: { setup: SetupState }) {
   const left = [setup.card, chDone(setup.naver), chDone(setup.ig), chDone(setup.th)].filter((v) => !v).length;
   if (!left) return null;
   return (
-    <Card className="mb-5 flex items-center gap-3 p-4">
+    <Card className="mb-5 flex items-center gap-3">
       <div className="min-w-0 flex-1">
-        <p className="text-[14px] font-bold">연결이 {left}개 남았어요</p>
-        <p className="mt-0.5 text-[13px] text-ink-3">네이버 · 인스타 · 스레드를 연결하면 리뷰와 댓글을 모아 와요.</p>
+        <p className="text-base font-semibold">연결이 {left}개 남았어요</p>
+        <p className="mt-0.5 text-label text-ink-2">네이버 · 인스타 · 스레드를 연결하면 리뷰와 댓글을 모아 와요.</p>
       </div>
       <Button size="sm" onClick={() => skipSetup(false)}>
         이어 하기

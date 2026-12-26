@@ -1,9 +1,9 @@
 'use client';
 
 import { planOf, PLANS, won } from '@lite/shared';
-import { Badge, Button, Card, useToast } from '@lite/ui';
-import { CreditCard, ExternalLink, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Badge, Button, Card, useToast, CreditCard, ExternalLink, Plus, Refresh, Trash } from '@lite/ui';
 import { useState } from 'react';
+import { SettingsGroup } from '@/components/settings-ui';
 import { PageHeader } from '@/components/shell';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
@@ -64,25 +64,23 @@ export default function BillingPage() {
   if (!sub) return null;
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="flex max-w-2xl flex-col lg:mx-auto">
       <PageHeader title="결제수단" sub="등록한 카드로 매달(연간은 매년) 자동결제해요" back="/settings" />
 
-      <Card className="p-5 lg:p-6">
+      <Card first className="lg:mb-5">
         {sub.card ? (
           <div className="flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
-              <CreditCard className="size-5" />
-            </span>
+            <CreditCard className="size-5 shrink-0 text-ink-2" />
             <div className="min-w-0 flex-1">
-              <p className="text-[16px] font-bold">{sub.card.brand}</p>
-              {sub.card.last4 !== '****' && <p className="text-[13px] text-ink-3 tabular">•••• {sub.card.last4}</p>}
+              <p className="text-base font-semibold">{sub.card.brand}</p>
+              {sub.card.last4 !== '****' && <p className="text-label text-ink-2 tabular">•••• {sub.card.last4}</p>}
             </div>
             {sub.status === 'past_due' ? <Badge tone="bad">결제 실패</Badge> : <Badge tone="ok">사용 중</Badge>}
           </div>
         ) : (
           <div>
-            <p className="text-[16px] font-bold">등록된 결제수단이 없어요</p>
-            <p className="mt-1 text-sm text-ink-3">유료 요금제를 고르면 결제수단을 등록하고 바로 결제해요.</p>
+            <p className="text-base font-semibold">등록된 결제수단이 없어요</p>
+            <p className="mt-1 text-sm text-ink-2">유료 요금제를 고르면 결제수단을 등록하고 바로 결제해요.</p>
           </div>
         )}
 
@@ -91,50 +89,49 @@ export default function BillingPage() {
         )}
 
         {inApp ? null : !ready ? (
-          <p className="mt-5 border-t border-line pt-4 text-sm text-ink-3">결제 준비 중이에요. 잠시 후 다시 들러 주세요.</p>
+          <p className="mt-5 border-t border-line pt-5 text-sm text-ink-2">결제 준비 중이에요. 잠시 후 다시 들러 주세요.</p>
         ) : (
-          <div className="mt-5 flex flex-col gap-2 border-t border-line pt-4 sm:flex-row">
-            <Button className="flex-1" variant={sub.card ? 'secondary' : undefined} loading={busy === 'add'} disabled={!!busy} onClick={add}>
-              {sub.card ? <RefreshCw className="size-4" /> : <Plus className="size-4" />} {sub.card ? '카드 바꾸기' : '카드 등록'}
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+            <Button className="sm:flex-1" variant={sub.card ? 'secondary' : undefined} loading={busy === 'add'} disabled={!!busy} onClick={add}>
+              {sub.card ? <Refresh className="size-5" /> : <Plus className="size-5" />} {sub.card ? '카드 바꾸기' : '카드 등록'}
             </Button>
             {sub.card && !keeps && (
-              <Button variant="outline" className="flex-1" loading={busy === 'remove'} disabled={!!busy} onClick={remove}>
-                <Trash2 className="size-4" /> 카드 지우기
+              <Button variant="secondary" className="sm:flex-1" loading={busy === 'remove'} disabled={!!busy} onClick={remove}>
+                <Trash className="size-5" /> 카드 지우기
               </Button>
             )}
           </div>
         )}
         {!inApp && ready && (
-          <p className="mt-3 text-xs leading-relaxed text-ink-3">
+          <p className="mt-3 text-xs text-ink-2">
             카드는 나이스페이먼츠 결제창에서 등록하고, 카드 번호는 저희가 보관하지 않아요. 새 카드를 등록하면 전에 쓰던 카드는 지워져요.
             {keeps ? ' 구독 중에는 카드를 지울 수 없어요. 바꾸거나 먼저 해지해 주세요.' : ''}
           </p>
         )}
       </Card>
 
-      <h2 className="mt-8 mb-3 text-[17px] font-bold">결제 내역</h2>
-      {pays.data?.length ? (
-        <Card className="divide-y divide-line">
-          {pays.data.map((p) => (
-            <div key={p.id} className="flex items-center gap-3 px-5 py-3.5 text-sm">
-              <span className="min-w-0 flex-1 truncate">
-                {new Date(p.paidAt).toLocaleDateString('ko-KR')} · {planOf(p.plan).name}
+      <SettingsGroup title="결제 내역">
+        {pays.data?.length ? (
+          pays.data.map((p) => (
+            <div key={p.id} className="flex min-h-14 items-center gap-3 py-3">
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-medium tabular">{won(p.amount)}</span>
+                <span className="mt-0.5 block text-label text-ink-2">
+                  {new Date(p.paidAt).toLocaleDateString('ko-KR')} · {planOf(p.plan).name}
+                </span>
               </span>
-              <span className="font-semibold tabular">{won(p.amount)}</span>
-              <Badge tone={p.status === 'paid' ? 'ok' : p.status === 'failed' ? 'bad' : 'neutral'}>
-                {p.status === 'paid' ? '결제 완료' : p.status === 'failed' ? '실패' : '환불'}
-              </Badge>
+              <Badge tone={p.status === 'paid' ? 'ok' : p.status === 'failed' ? 'bad' : 'neutral'}>{p.status === 'paid' ? '결제 완료' : p.status === 'failed' ? '실패' : '환불'}</Badge>
               {p.receiptUrl && !inApp && (
-                <a href={p.receiptUrl} target="_blank" rel="noreferrer" className="text-ink-3 hover:text-ink" aria-label="영수증">
-                  <ExternalLink className="size-4" />
+                <a href={p.receiptUrl} target="_blank" rel="noreferrer" className="relative shrink-0 text-ink-2 after:absolute after:-inset-3 hover:text-ink" aria-label="영수증">
+                  <ExternalLink className="size-5" />
                 </a>
               )}
             </div>
-          ))}
-        </Card>
-      ) : (
-        <Card className="p-5 text-sm text-ink-3">아직 결제 내역이 없어요.</Card>
-      )}
+          ))
+        ) : (
+          <p className="py-4 text-sm text-ink-2">아직 결제 내역이 없어요.</p>
+        )}
+      </SettingsGroup>
     </div>
   );
 }

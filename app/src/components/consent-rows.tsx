@@ -34,13 +34,13 @@ export function ConsentRows() {
         const s = local[kind] ?? q.data?.find((x) => x.kind === kind);
         const on = c.required || s?.agreed === true;
         return (
-          <div key={kind} className="flex items-center gap-3 px-4 py-3.5">
+          <div key={kind} className="flex items-center justify-between gap-4 py-4">
             {c.href ? (
-              <Link href={c.href} className="min-w-0 flex-1 text-[15px] font-semibold underline-offset-2 hover:underline">
+              <Link href={c.href} className="min-w-0 flex-1 text-base font-medium underline-offset-4 hover:underline">
                 {c.title}
               </Link>
             ) : (
-              <span className="min-w-0 flex-1 text-[15px] font-semibold">{c.title}</span>
+              <span className="min-w-0 flex-1 text-base font-medium">{c.title}</span>
             )}
             <Switch checked={on} label={c.title} disabled={c.required || busy === kind || !q.data} onChange={(v) => set(kind, v)} />
           </div>

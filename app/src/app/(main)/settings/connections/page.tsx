@@ -1,18 +1,18 @@
 'use client';
 
 import { ago, CHANNELS, hasDeliverySales, type ChannelKey, type Connection } from '@lite/shared';
-import { Badge, Button, Card, ChannelIcon, Sheet, Skeleton, useToast } from '@lite/ui';
-import { Lock } from 'lucide-react';
+import { Badge, Button, ChannelIcon, Lock, Sheet, Skeleton, useToast } from '@lite/ui';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ConnectSheet } from '@/components/connect-sheet';
+import { SettingsGroup } from '@/components/settings-ui';
 import { PageHeader } from '@/components/shell';
 import { api } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import { invalidate, useQuery } from '@/lib/query';
 
 const DESC: Record<ChannelKey, string> = {
-  naver: '방문자 리뷰 모으기 · AI 분석 · 답글 등록',
+  naver: '방문자 리뷰 모으기 · 분석 · 답글 등록',
   ig: '댓글 답글 · 게시물 · 릴스 · 스토리 올리기',
   th: '답글 · 글 올리기',
   bm: '주문 · 매출 · 정산 가져오기 (리뷰는 곧)',
@@ -82,36 +82,36 @@ export default function ConnectionsPage() {
 
   const groups: { title: string; keys: ChannelKey[]; soon?: string }[] = [
     { title: '리뷰 · SNS', keys: ['naver', 'ig', 'th'] },
-    { title: '배달앱', keys: ['bm', 'ygy', 'bdtg', 'cpe', 'ddg'] },
-    { title: '매출', keys: ['pos'], soon: '곧 열려요' },
+    { title: '배달앱', keys: ['bm', 'cpe', 'ygy', 'bdtg', 'ddg'] },
+    { title: '포스(POS)', keys: ['pos'], soon: '곧 열려요' },
   ];
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <PageHeader title="채널 연결" sub="연결한 채널의 리뷰 · 댓글이 한곳에 모여요" back="/settings" />
-      <div className="flex flex-col gap-6">
-        {groups.map((g) => (
-          <div key={g.title}>
-            <p className="mb-2 flex items-center gap-2 px-1 text-[13px] font-semibold text-ink-3">
-              {g.title} {g.soon && <Badge tone="brand">{g.soon}</Badge>}
-            </p>
-            <Card className="divide-y divide-line overflow-hidden">
+    <div className="max-w-2xl lg:mx-auto">
+      <PageHeader title="채널 연결" sub="연결한 채널의 리뷰 · 댓글 · 매출이 한곳에 모여요" back="/settings" />
+      <div className="flex flex-col lg:gap-5">
+        {groups.map((g, gi) => (
+          <SettingsGroup
+            key={g.title}
+            first={gi === 0}
+            title={g.title}
+          >
               {!q.data
-                ? g.keys.map((k) => <Skeleton key={k} className="m-4 h-12" />)
+                ? g.keys.map((k) => <Skeleton key={k} className="my-3 h-12" />)
                 : g.keys.map((k) => {
                     const c = q.data!.find((x) => x.channel === k)!;
                     const meta = CHANNELS[k];
-                    // 배달앱은 매출을 가져올 수 있는 곳(배민 · 요기요 · 배달특급)만 연다
+                    // 배달앱은 매출을 가져올 수 있는 곳(배민 · 쿠팡이츠 · 요기요 · 배달특급)만 연다, 포스는 곧
                     const locked = !!g.soon || (CHANNELS[k].phase === 2 && !hasDeliverySales(k));
                     return (
-                      <div key={k} className="flex items-center gap-3.5 px-4 py-4">
+                      <div key={k} className="flex min-h-16 items-center gap-3 py-4">
                         <ChannelIcon channel={k} size={40} />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="text-[15px] font-bold">{meta.label}</span>
+                            <span className="text-base font-medium">{meta.label}</span>
                             <StatusBadge c={c} />
                           </div>
-                          <p className="truncate text-[13px] text-ink-3">
+                          <p className="mt-0.5 text-label text-ink-2">
                             {c.status === 'connected'
                               ? `${c.account ?? ''} · ${ago(c.lastSyncAt)} 동기화`
                               : c.status === 'needs_login' || c.status === 'error'
@@ -120,33 +120,32 @@ export default function ConnectionsPage() {
                           </p>
                         </div>
                         {locked ? (
-                          <Lock className="size-4 text-ink-3" />
+                          <Lock className="size-5 shrink-0 text-ink-3" aria-label={g.soon ?? '준비 중'} />
                         ) : c.status === 'connected' ? (
-                          <Button variant="ghost" size="sm" onClick={() => setOff(c)}>
+                          <Button variant="secondary" size="sm" onClick={() => setOff(c)}>
                             끊기
                           </Button>
                         ) : meta.auth === 'oauth' ? (
                           plan === 'free' ? (
-                            <Link href="/settings/plan" className="text-[13px] font-semibold text-brand">
+                            <Link href="/settings/plan" className="shrink-0 text-label font-medium underline underline-offset-4">
                               결제 후 연결
                             </Link>
                           ) : (
-                            <Button size="sm" variant="soft" loading={oauthBusy === k} onClick={() => oauth(k as 'ig' | 'th')}>
+                            <Button size="sm" variant="dark" loading={oauthBusy === k} onClick={() => oauth(k as 'ig' | 'th')}>
                               연결
                             </Button>
                           )
                         ) : (
-                          <Button size="sm" variant={c.status === 'challenge' || c.status === 'needs_login' || c.status === 'error' ? 'primary' : 'soft'} onClick={() => setSheet(k)}>
+                          <Button size="sm" variant={c.status === 'challenge' || c.status === 'needs_login' || c.status === 'error' ? 'primary' : 'dark'} onClick={() => setSheet(k)}>
                             {c.status === 'challenge' ? '인증하기' : c.status === 'connecting' ? '보기' : c.status === 'needs_login' || c.status === 'error' ? '다시 연결' : '연결'}
                           </Button>
                         )}
                       </div>
                     );
                   })}
-            </Card>
-          </div>
+          </SettingsGroup>
         ))}
-        <p className="px-1 text-xs leading-relaxed text-ink-3">
+        <p className="pt-5 text-label text-ink-2 lg:px-7 lg:pt-0">
           인스타그램은 프로페셔널(비즈니스 · 크리에이터) 계정만 연결할 수 있어요. 개인 계정이면 인스타 앱 › 설정 › 계정 유형에서 바꿔 주세요.
         </p>
       </div>
@@ -179,11 +178,7 @@ export default function ConnectionsPage() {
           </div>
         }
       >
-        <p className="text-sm leading-relaxed text-ink-2">
-          {off && CHANNELS[off.channel].phase === 2
-            ? '저장된 로그인 정보를 바로 지우고, 새 주문 · 매출을 더 가져오지 않아요. 이미 가져온 매출은 남아 있어요.'
-            : '저장된 로그인 정보를 바로 지우고, 새 리뷰를 더 가져오지 않아요. 이미 가져온 리뷰는 남아 있어요.'}
-        </p>
+        <p className="text-base text-ink-2">저장된 로그인 정보를 바로 지우고, 새 {off && hasDeliverySales(off.channel) ? '주문 · 매출을' : '리뷰를'} 더 가져오지 않아요. 이미 가져온 것은 남아 있어요.</p>
       </Sheet>
     </div>
   );

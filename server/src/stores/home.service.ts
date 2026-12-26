@@ -6,6 +6,7 @@ import { StoreAccess } from '../auth/store-access';
 import { dbDate, kstDate, lastDays } from '../common/kst';
 import { AccountService } from '../core/account.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SalesService } from '../sales/sales.service';
 
 const TODO = ['none', 'drafting', 'ready', 'failed'] as const;
 const DAY = 86_400_000;
@@ -18,6 +19,7 @@ export class HomeService {
     private readonly prisma: PrismaService,
     private readonly access: StoreAccess,
     private readonly account: AccountService,
+    private readonly sales: SalesService,
   ) {}
 
   private summaryOf(v: unknown) {
@@ -91,7 +93,8 @@ export class HomeService {
       reviews7d: r7,
       reviewsDelta: r7 - rPrev,
       followers,
-      salesYesterday: null,
+      // 배달앱 매출 (나중에 포스도 같은 표로)
+      salesYesterday: await this.sales.yesterday(storeId),
       tasks,
       highlights: { praise: s.praise, complaints: s.complaints },
       week: lastDays(7).map((date) => {

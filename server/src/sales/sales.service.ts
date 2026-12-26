@@ -235,10 +235,18 @@ export class SalesService {
       from: f,
       to: t,
       channels: [...byChannel.values()],
-      total: [...byChannel.values()].reduce((a, c) => ({ orders: a.orders + c.orders, amount: a.amount + c.amount }), {
-        orders: 0,
-        amount: 0,
-      }),
+      total: [...byChannel.values()].reduce(
+        (a, c) => ({
+          orders: a.orders + c.orders,
+          amount: a.amount + c.amount,
+          fee: a.fee + c.fee,
+          deliveryCost: a.deliveryCost + c.deliveryCost,
+          settle: a.settle + c.settle,
+          cancelled: a.cancelled + c.cancelled,
+        }),
+        { orders: 0, amount: 0, fee: 0, deliveryCost: 0, settle: 0, cancelled: 0 },
+      ),
+      menus: await this.menus(storeId, f, t),
       days: rows.map((r) => ({
         date: r.date.toISOString().slice(0, 10),
         channel: r.channel,
@@ -263,6 +271,32 @@ export class SalesService {
         };
       }),
     };
+  }
+
+  /** 기간 안 완료 주문의 메뉴별 개수 · 금액 (많이 팔린 것 10개) */
+  private async menus(storeId: string, from: string, to: string) {
+    return this.prisma.$queryRaw<{ name: string; qty: number; amount: number }[]>`
+      SELECT it->>'name' AS name,
+             SUM(COALESCE((it->>'qty')::numeric, 1))::int AS qty,
+             SUM(COALESCE((it->>'amount')::numeric, 0))::int AS amount
+      FROM "SalesOrder" o, jsonb_array_elements(CASE WHEN jsonb_typeof(o.items) = 'array' THEN o.items ELSE '[]'::jsonb END) it
+      WHERE o."storeId" = ${storeId} AND o.date BETWEEN ${dbDate(from)} AND ${dbDate(to)} AND o.status = 'done'
+        AND COALESCE(it->>'name', '') <> ''
+      GROUP BY 1
+      ORDER BY qty DESC, amount DESC
+      LIMIT 10`;
+  }
+
+  /** 홈 '어제 매출': 어제 합계와 지난주 같은 요일 대비 (%). 매출 연결이 없거나 둘 다 0 이면 null */
+  async yesterday(storeId: string) {
+    const y = addDays(kstDate(), -1);
+    const w = addDays(y, -7);
+    const rows = await this.prisma.salesDaily.groupBy({ by: ['date'], where: { storeId, date: { in: [dbDate(y), dbDate(w)] } }, _sum: { amount: true } });
+    const of = (d: string) => rows.find((r) => r.date.toISOString().slice(0, 10) === d)?._sum.amount ?? 0;
+    const value = of(y);
+    const prev = of(w);
+    if (!value && !prev) return null;
+    return { value, vsLastWeek: prev > 0 ? Math.round(((value - prev) / prev) * 1000) / 10 : 0 };
   }
 
   /** 대시보드 매출: 오늘 · 이번 달 · 최근 30일 · 요일 · 시간대 · 메뉴 · 배달앱별 수수료 · 정산 예정 + 한 줄 인사이트 */

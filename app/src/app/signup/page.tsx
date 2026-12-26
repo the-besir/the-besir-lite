@@ -6,8 +6,7 @@
  * 필수 약관 동의 기록이 없으면(애플 로그인 등. 카카오는 로그인 동의 화면에서 받는다) 약관 동의도 여기서 받는다.
  */
 import { CONSENTS, AGE_LABEL, AGE_RANGES, GENDER_LABEL, type AgeRange, type Gender } from '@lite/shared';
-import { Button, Field, Input, Segmented, Spinner, useToast } from '@lite/ui';
-import { Check, ChevronRight, ShieldCheck } from 'lucide-react';
+import { CheckBox, Chip, FieldGroup, Button, Field, Input, Segmented, Spinner, useToast, ChevronRight, ShieldCheck } from '@lite/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -24,13 +23,6 @@ const TERM_ROWS: { key: string; title: string; required: boolean; href: string |
   { key: 'marketing', title: CONSENTS.marketing.title, required: false, href: null },
 ];
 
-function CheckBox({ on }: { on: boolean }) {
-  return (
-    <span className={on ? 'flex size-[22px] shrink-0 items-center justify-center rounded-md bg-brand text-white' : 'flex size-[22px] shrink-0 items-center justify-center rounded-md border border-line bg-card text-transparent'}>
-      <Check className="size-4" strokeWidth={3} />
-    </span>
-  );
-}
 
 /** 010-1234-5678 모양으로 (입력하면서) */
 function formatPhone(v: string) {
@@ -103,64 +95,55 @@ export default function SignupPage() {
     );
 
   return (
-    <div className="pt-safe pb-safe mx-auto flex min-h-dvh max-w-lg flex-col px-5">
+    <div className="pt-safe pb-safe mx-auto flex min-h-dvh max-w-lg flex-col px-4 lg:justify-center">
       <div className="flex h-14 items-center">
         <Logo size={24} />
       </div>
-      <div className="flex flex-1 flex-col pt-6">
-        <h1 className="text-[26px] leading-tight font-extrabold tracking-tight">{needTerms ? '사장님 정보와 약관을 확인해 주세요' : '사장님 정보를 확인해 주세요'}</h1>
-        <p className="mt-2 text-[15px] text-ink-3">로그인한 계정에서 받은 정보예요. 빠진 것만 채워 주세요.</p>
+      <div className="flex flex-1 flex-col pt-6 lg:flex-none">
+        <h1 className="text-2xl font-semibold">{needTerms ? '사장님 정보와 약관을 확인해 주세요' : '사장님 정보를 확인해 주세요'}</h1>
+        <p className="mt-2 text-base text-ink-2">로그인한 계정에서 받은 정보예요. 빠진 것만 채워 주세요.</p>
 
-        <div className="mt-8 flex flex-col gap-5">
+        <div className="mt-8 flex flex-col gap-6">
           <Field label="이름">
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="홍길동" autoComplete="name" maxLength={40} />
           </Field>
-          <Field label="성별">
-            <Segmented className="flex w-full [&>button]:flex-1" value={gender as Gender} onChange={(v) => setGender(v)} options={(['M', 'F'] as Gender[]).map((g) => ({ value: g, label: GENDER_LABEL[g] }))} />
-          </Field>
-          <Field label="연령대">
-            <div className="grid grid-cols-4 gap-2">
+          <FieldGroup label="성별">
+            <Segmented full value={gender as Gender} onChange={(v) => setGender(v)} options={(['M', 'F'] as Gender[]).map((g) => ({ value: g, label: GENDER_LABEL[g] }))} />
+          </FieldGroup>
+          <FieldGroup label="연령대">
+            <div className="flex flex-wrap gap-2">
               {AGE_RANGES.map((a) => (
-                <button
-                  key={a}
-                  type="button"
-                  onClick={() => setAge(a)}
-                  className={
-                    age === a
-                      ? 'h-11 rounded-xl border-2 border-brand bg-brand-soft text-[14px] font-bold text-brand-ink'
-                      : 'h-11 rounded-xl border border-line bg-card text-[14px] font-medium text-ink-2'
-                  }
-                >
+                <Chip key={a} active={age === a} onClick={() => setAge(a)}>
                   {AGE_LABEL[a]}
-                </button>
+                </Chip>
               ))}
             </div>
-          </Field>
+          </FieldGroup>
           <Field label="휴대폰 번호" error={phone && !phoneOk ? '010-1234-5678 모양으로 적어 주세요' : undefined}>
             <Input inputMode="tel" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} placeholder="010-1234-5678" autoComplete="tel" />
           </Field>
         </div>
 
         {needTerms && (
-          <div className="mt-8 overflow-hidden rounded-xl border border-line">
+          <div className="mt-8 overflow-hidden rounded-2xl bg-block">
             <button
               type="button"
               onClick={() => setAgree(Object.fromEntries(TERM_ROWS.map((r) => [r.key, !allOn])))}
-              className="flex w-full items-center gap-3 bg-muted px-4 py-3.5 text-left text-[15px] font-bold"
+              className="flex w-full items-center gap-3 px-4 py-4 text-left text-base font-semibold"
             >
               <CheckBox on={allOn} />
               약관 전체 동의
             </button>
             {TERM_ROWS.map((r) => (
-              <div key={r.key} className="flex items-center gap-3 px-4 py-3">
-                <button type="button" onClick={() => setAgree((m) => ({ ...m, [r.key]: !m[r.key] }))} className="flex min-w-0 flex-1 items-center gap-3 text-left text-[14px]">
+              <div key={r.key} className="flex items-center gap-3 border-t border-line px-4 py-3">
+                <button type="button" onClick={() => setAgree((m) => ({ ...m, [r.key]: !m[r.key] }))} className="flex min-w-0 flex-1 items-center gap-3 text-left text-sm">
                   <CheckBox on={!!agree[r.key]} />
                   <span className="min-w-0">
-                    <span className={r.required ? 'text-brand-ink' : 'text-ink-3'}>[{r.required ? '필수' : '선택'}]</span> {r.title}
+                    <span className={r.required ? 'text-brand' : 'text-ink-2'}>[{r.required ? '필수' : '선택'}]</span> {r.title}
                   </span>
                 </button>
                 {r.href && (
-                  <Link href={r.href} target="_blank" className="shrink-0 text-ink-3" aria-label={`${r.title} 보기`}>
+                  <Link href={r.href} target="_blank" className="shrink-0 text-ink-2" aria-label={`${r.title} 보기`}>
                     <ChevronRight className="size-5" />
                   </Link>
                 )}
@@ -169,12 +152,12 @@ export default function SignupPage() {
           </div>
         )}
 
-        <div className="mt-6 flex gap-3 rounded-xl bg-muted p-3.5 text-[13px] leading-relaxed text-ink-2">
-          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ink-3" />
-          <span>서비스 안내 · 본인 확인에만 쓰고, 다른 곳에 주지 않아요.</span>
-        </div>
+        <p className="mt-6 flex gap-2 text-label text-ink-2">
+          <ShieldCheck className="size-5 shrink-0" />
+          서비스 안내 · 본인 확인에만 쓰고, 다른 곳에 주지 않아요.
+        </p>
 
-        <div className="mt-auto pt-8 pb-4">
+        <div className="mt-auto pt-8 pb-4 lg:mt-0">
           <Button size="lg" block onClick={save} loading={busy} disabled={!ok}>
             다음
           </Button>

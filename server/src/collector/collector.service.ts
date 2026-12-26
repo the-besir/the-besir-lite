@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { CHANNELS, SALES_CHANNELS, type ChannelKey } from '@lite/shared';
+import { CHANNELS, hasDeliveryReviews, SALES_CHANNELS, type ChannelKey } from '@lite/shared';
 import { Prisma, type Job, type Worker } from '@prisma/client';
 import { AiPlanner } from '../ai/ai-planner.service';
 import { effectivePlan } from '../billing/limits';
@@ -176,6 +176,11 @@ export class CollectorService {
       // 배달앱 · POS: 3년치 채우기 + 10분마다 실시간 매출 (리뷰는 아직)
       if (SALES_CHANNELS.includes(c.channel as ChannelKey)) {
         await this.sales.start(c);
+        // 배달앱 리뷰: 연결되면 지난 리뷰부터 (since 없음 = 사이트가 주는 만큼 전부)
+        if (hasDeliveryReviews(c.channel)) {
+          const k = kindFor(c.channel as ChannelKey, 'reviews');
+          if (k) await this.jobs.enqueue(k, { since: null }, { connectionId: c.id, storeId: c.storeId, priority: 3, dedupeKey: `reviews:${c.id}` });
+        }
         return { shops: (result.shops as unknown[] | undefined)?.length ?? 0 };
       }
       // 네이버: 그 계정이 관리하는 매장들을 매장으로 (매장 등록 화면 없이)

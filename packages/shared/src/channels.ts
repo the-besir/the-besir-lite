@@ -48,5 +48,12 @@ export const DELIVERY_SALES: ChannelKey[] = ['bm', 'cpe', 'ygy', 'bdtg'];
 export const hasDeliverySales = (ch: string) => (DELIVERY_SALES as string[]).includes(ch);
 
 /** 매출을 가져오는 채널 (배달앱 + POS). POS 도 LITE_PHASE 와 상관없이 연결할 수 있다 */
+/**
+ * 맥미니 수집기가 리뷰를 가져오는 배달앱 (2026-12-27). 매출처럼 LITE_PHASE 와 상관없이 연결되면 리뷰도 가져온다.
+ * 답글 달기는 아직 (사장님 사이트에 쓰는 일이라 따로 붙인다)
+ */
+export const DELIVERY_REVIEWS: ChannelKey[] = ['bm', 'cpe', 'ygy', 'bdtg'];
+export const hasDeliveryReviews = (ch: string) => (DELIVERY_REVIEWS as string[]).includes(ch);
+
 export const SALES_CHANNELS: ChannelKey[] = [...DELIVERY_SALES, 'pos'];
 export const hasSales = (ch: string) => (SALES_CHANNELS as string[]).includes(ch);

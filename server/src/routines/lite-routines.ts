@@ -1,7 +1,7 @@
 import { isReviewEmail } from '../core/account.service';
 import { BadRequestException, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { Prisma, type Connection, type Job } from '@prisma/client';
-import { CHANNELS, channelsUpTo, type ChannelKey } from '@lite/shared';
+import { CHANNELS, channelsUpTo, DELIVERY_REVIEWS, hasDeliveryReviews, type ChannelKey } from '@lite/shared';
 import { lastWeek } from '../ai/ai-handlers';
 import { AiQueue } from '../ai/ai-queue.service';
 import { allowsAutoReply, allowsChannel, autoReplyDue, autoReplyEligible, effectivePlan } from '../billing/limits';
@@ -65,7 +65,8 @@ export class LiteRoutines implements OnModuleInit {
 
   /** 연결마다 다음 수집 시각이 되면: 맥 채널은 *.reviews 작업, ig · th 는 서버가 바로 (간격은 SNS_COLLECT_MIN · MAC_COLLECT_MIN) */
   async collect(now = new Date()) {
-    const phase = channelsUpTo(litePhase()).map((c) => c.key as string);
+    // 배달앱 리뷰는 단계와 상관없이 (매출처럼 연결되면 바로)
+    const phase = [...new Set([...channelsUpTo(litePhase()).map((c) => c.key as string), ...DELIVERY_REVIEWS])];
     const L = await this.prisma.connection.findMany({
       where: {
         status: 'connected',
@@ -110,13 +111,20 @@ export class LiteRoutines implements OnModuleInit {
     }
     const kind = kindFor(ch, 'reviews');
     if (!kind) return { sns: false, comments: 0, error: null, queued: false };
-    await this.jobs.enqueue(kind, { since: c.lastSyncAt?.toISOString() ?? null }, {
+    // 배달앱은 lastSyncAt 이 10분마다 매출로 바뀌어서, 받은 마지막 리뷰 3일 전부터 (없으면 전부)
+    const since = hasDeliveryReviews(ch) ? await this.lastReviewSince(c.storeId, ch) : (c.lastSyncAt?.toISOString() ?? null);
+    await this.jobs.enqueue(kind, { since }, {
       connectionId: c.id,
       storeId: c.storeId,
       priority: 2,
       dedupeKey: `reviews:${c.id}`,
     });
     return { sns: false, comments: 0, error: null, queued: true };
+  }
+
+  private async lastReviewSince(storeId: string, channel: string) {
+    const last = await this.prisma.inboxItem.findFirst({ where: { storeId, channel, kind: 'review' }, orderBy: { writtenAt: 'desc' }, select: { writtenAt: true } });
+    return last ? new Date(last.writtenAt.getTime() - 3 * 86_400_000).toISOString() : null;
   }
 
   /** '지금 가져오기' (리뷰함 · 댓글함 버튼). 댓글은 바로 가져오고, 리뷰는 맥미니에 맡긴다 */
@@ -132,7 +140,7 @@ export class LiteRoutines implements OnModuleInit {
     // 심사 계정 매장은 시험 데이터라 바깥에서 가져오지 않는다
     const owner = await this.prisma.store.findUnique({ where: { id: storeId }, select: { owner: { select: { email: true } } } });
     if (isReviewEmail(owner?.owner?.email)) return { connections: 0, comments: 0, queued: 0, errors: [] as string[] };
-    const phase = channelsUpTo(litePhase()).map((c) => c.key as string);
+    const phase = [...new Set([...channelsUpTo(litePhase()).map((c) => c.key as string), ...DELIVERY_REVIEWS])];
     const L = await this.prisma.connection.findMany({
       where: { storeId, status: 'connected', channel: { in: phase.filter((c) => (kind === 'comment') === (c === 'ig' || c === 'th')) } },
     });

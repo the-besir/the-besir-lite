@@ -57,11 +57,31 @@ export class StoresService {
   async update(
     u: AuthUser,
     id: string,
-    d: { name?: string; industry?: string; address?: string; placeId?: string | null; tone?: Partial<Omit<ToneSettings, 'autoReply'>> & { autoReply?: Partial<ToneSettings['autoReply']> } },
+    d: {
+      name?: string;
+      industry?: string;
+      address?: string;
+      placeId?: string | null;
+      tone?: Partial<Omit<ToneSettings, 'autoReply' | 'commentAutoReply'>> & {
+        autoReply?: Partial<ToneSettings['autoReply']>;
+        commentAutoReply?: { enabled?: boolean };
+      };
+    },
   ) {
     const s = await this.access.store(u, id);
     if (d.industry && !isIndustry(d.industry)) throw new BadRequestException('업종을 골라 주세요.');
-    const tone = d.tone ? toneOf({ ...toneOf(s.tone), ...d.tone, autoReply: { ...toneOf(s.tone).autoReply, ...(d.tone.autoReply ?? {}) } }) : undefined;
+    const cur = toneOf(s.tone);
+    // 댓글 자동 답글: 새로 켜면 그 시각부터 달린 댓글에만 (since 는 서버가 정한다)
+    const car = cur.commentAutoReply;
+    const carOn = d.tone?.commentAutoReply?.enabled ?? car.enabled;
+    const tone = d.tone
+      ? toneOf({
+          ...cur,
+          ...d.tone,
+          autoReply: { ...cur.autoReply, ...(d.tone.autoReply ?? {}) },
+          commentAutoReply: { enabled: carOn, since: carOn && !car.enabled ? new Date().toISOString() : car.since },
+        })
+      : undefined;
     const placeId =
       d.placeId === undefined ? undefined : d.placeId ? (placeIdOf(d.placeId) ?? (/^\d{5,}$/.test(d.placeId.trim()) ? d.placeId.trim() : null)) : null;
     const next = await this.prisma.store.update({

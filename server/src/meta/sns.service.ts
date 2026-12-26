@@ -27,6 +27,11 @@ export class SnsService {
     return c && c.status === 'connected' && this.oauthOf(c) ? c : null;
   }
 
+  /** 이 계정이 그 댓글에 이미 단 답글 (있으면 본문, 없으면 null, 모르면 undefined) */
+  ownReply(ch: 'ig' | 'th', o: MetaOauth, commentId: string) {
+    return this.meta.ownReply(ch, o, commentId);
+  }
+
   /** 댓글에 답글 올리기 (바로). 결과를 item 에 남기고 돌려준다 */
   async reply(item: InboxItem, body: string): Promise<InboxItem> {
     const ch = item.channel as 'ig' | 'th';

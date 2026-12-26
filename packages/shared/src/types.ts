@@ -85,6 +85,8 @@ export interface ToneSettings {
   signature: string;
   bannedWords: string[];
   autoReply: { enabled: boolean; minRating: number; at: string /** HH:mm 또는 now(바로) */ };
+  /** 인스타 · 스레드 댓글 자동 답글: 댓글이 달린 뒤 50 ~ 60분에 단다. 기본 꺼짐, since 는 켠 시각(서버가 정한다) */
+  commentAutoReply: { enabled: boolean; since: string | null };
 }
 
 export interface Store {

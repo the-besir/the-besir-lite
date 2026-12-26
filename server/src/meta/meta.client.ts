@@ -59,6 +59,22 @@ export class MetaClient {
     return this.post(`${igApi(o)}/${encodeURIComponent(commentId)}/replies`, { message, access_token: o.accessToken });
   }
 
+  /** 이 계정이 그 댓글에 이미 단 답글 (앱에서 직접 단 경우 등). 있으면 본문, 없으면 null, 확인 실패면 undefined */
+  async ownReply(ch: 'ig' | 'th', o: MetaOauth, commentId: string): Promise<string | null | undefined> {
+    const base = ch === 'th' ? TH_API : igApi(o);
+    try {
+      const j = await this.get<{ data?: { username?: string; text?: string }[] }>(
+        `${base}/${encodeURIComponent(commentId)}/replies?fields=username,text&access_token=${encodeURIComponent(o.accessToken)}`,
+      );
+      const me = o.username.toLowerCase();
+      const mine = (j.data ?? []).find((x) => x.username?.toLowerCase() === me);
+      return mine ? (mine.text ?? '') : null;
+    } catch (e) {
+      this.logger.warn(`답글 확인 실패 (${ch} ${commentId}): ${(e as Error).message}`);
+      return undefined;
+    }
+  }
+
   async replyThreads(o: MetaOauth, replyToId: string, text: string) {
     const id = await this.post(`${TH_API}/me/threads`, {
       media_type: 'TEXT',

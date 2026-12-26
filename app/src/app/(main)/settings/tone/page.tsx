@@ -138,7 +138,7 @@ export default function TonePage() {
               <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
                 좋은 리뷰 자동 답글 {!canAuto && <Badge>결제 후</Badge>}
               </h2>
-              <p className="mt-1 text-label text-ink-2">더비서가 좋은 리뷰로 본 것에 고른 말투로 답글을 바로 달아요. 불만 · 아쉬운 리뷰는 리뷰함에 남겨 두고 사장님이 확인한 뒤 등록해요.</p>
+              <p className="mt-1 text-label text-ink-2">더비서가 좋은 리뷰로 본 것에 고른 말투로 답글을 바로 달아요. 불만 · 아쉬운 리뷰는 리뷰함에 남겨 두고 사장님이 확인한 뒤 등록해요. 인스타 · 스레드 댓글은 아래 '댓글 자동 답글'에서 따로 켜요.</p>
             </div>
             <Switch checked={t.autoReply.enabled} disabled={!canAuto} onChange={(v) => set({ autoReply: { ...t.autoReply, enabled: v } })} label="자동 답글" />
           </div>
@@ -172,6 +172,25 @@ export default function TonePage() {
               )}
             </div>
           )}
+        </Card>
+
+        <Card>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+                인스타 · 스레드 댓글 자동 답글 {!canAuto && <Badge>결제 후</Badge>}
+              </h2>
+              <p className="mt-1 text-label text-ink-2">
+                켜 두면 새 댓글에 고른 말투로 답글을 써서, 댓글이 달리고 50 ~ 60분 뒤에 달아요. 켠 뒤에 달린 댓글부터 적용돼요. 영업시간 · 가격처럼 직접 확인이 필요한 질문과 앱에서 이미 답한 댓글은 건너뛰어요.
+              </p>
+            </div>
+            <Switch
+              checked={t.commentAutoReply?.enabled ?? false}
+              disabled={!canAuto}
+              onChange={(v) => set({ commentAutoReply: { enabled: v, since: t.commentAutoReply?.since ?? null } })}
+              label="댓글 자동 답글"
+            />
+          </div>
         </Card>
 
         <div className="sticky bottom-[calc(76px+var(--lite-safe-bottom,env(safe-area-inset-bottom,0px)))] z-20 -mx-4 bg-canvas px-4 py-3 lg:static lg:m-0 lg:p-0">

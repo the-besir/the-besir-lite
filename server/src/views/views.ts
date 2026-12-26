@@ -25,6 +25,7 @@ export const DEFAULT_TONE: ToneSettings = {
   bannedWords: [],
   templateId: null,
   autoReply: { enabled: true, minRating: 4, at: 'now' },
+  commentAutoReply: { enabled: false, since: null },
 };
 
 const STYLES = ['friendly', 'polite', 'cheerful', 'calm'] as const;
@@ -33,6 +34,7 @@ const STYLES = ['friendly', 'polite', 'cheerful', 'calm'] as const;
 export function toneOf(v: unknown): ToneSettings {
   const o = (v ?? {}) as Partial<ToneSettings>;
   const ar = (o.autoReply ?? {}) as Partial<ToneSettings['autoReply']>;
+  const car = (o.commentAutoReply ?? {}) as Partial<ToneSettings['commentAutoReply']>;
   const strs = (x: unknown, n: number) =>
     (Array.isArray(x) ? x : []).map((s) => String(s).trim()).filter(Boolean).slice(0, n);
   return {
@@ -47,6 +49,11 @@ export function toneOf(v: unknown): ToneSettings {
       enabled: ar.enabled ?? true,
       minRating: Math.min(5, Math.max(1, Number(ar.minRating) || 4)),
       at: ar.at === 'now' || (typeof ar.at === 'string' && /^\d{2}:\d{2}$/.test(ar.at)) ? ar.at : 'now',
+    },
+    // 인스타 · 스레드 댓글 자동 답글은 기본 꺼짐 (사장님이 켜야 동작)
+    commentAutoReply: {
+      enabled: car.enabled === true,
+      since: typeof car.since === 'string' && Number.isFinite(Date.parse(car.since)) ? car.since : null,
     },
   };
 }

@@ -9,6 +9,8 @@ import { BillingService } from '../billing/billing.service';
 import { litePhase } from '../common/env';
 import { kstHm } from '../common/kst';
 import { InboxService } from '../inbox/inbox.service';
+import { asksFact, COMMENT_AUTO_LATE, COMMENT_AUTO_MIN, COMMENT_AUTO_SPAN, commentAutoDue } from '../inbox/comment-auto';
+import { AiPlanner } from '../ai/ai-planner.service';
 import { JobsService } from '../jobs/jobs.service';
 import { kindFor } from '../jobs/kinds';
 import { leastLoaded, OFFLINE_ALERT_MS, staleWorkers } from '../jobs/lease-rules';
@@ -23,6 +25,8 @@ import { RoutinesService } from './routines.service';
 const DAY = 86_400_000;
 /** 수집 간격 (요금제와 상관없이 모두 같다). 인스타 · 스레드는 Meta API 라 자주, 맥미니 브라우저 채널은 1시간 */
 export const SNS_COLLECT_MIN = 15;
+/** 댓글 자동 답글을 켠 매장은 더 자주 (루틴이 10분마다라 9분으로 두면 10분마다 돈다) */
+export const SNS_COLLECT_AUTO_MIN = 9;
 export const MAC_COLLECT_MIN = 60;
 /** '지금 가져오기' 버튼: 매장 · 종류마다 이 간격 안에는 한 번만 */
 const COLLECT_NOW_COOLDOWN_MS = 60_000;
@@ -43,6 +47,7 @@ export class LiteRoutines implements OnModuleInit {
     private readonly billing: BillingService,
     private readonly notes: NotificationsService,
     private readonly sales: SalesService,
+    private readonly planner: AiPlanner,
   ) {}
 
   onModuleInit() {
@@ -54,6 +59,7 @@ export class LiteRoutines implements OnModuleInit {
     this.r.define({ key: 'sns.replies', schedule: '* * * * *', run: () => this.sns.postQueued() });
     this.r.define({ key: 'posts.publish', schedule: '* * * * *', run: () => this.posts.publishDue() });
     this.r.define({ key: 'inbox.autoreply', schedule: '*/10 * * * *', run: () => this.autoReply() });
+    this.r.define({ key: 'inbox.comment-autoreply', schedule: '*/5 * * * *', run: () => this.commentAutoReply() });
     this.r.define({ key: 'connections.login-watch', schedule: '* * * * *', run: () => this.loginWatch() });
     this.r.define({ key: 'workers.reassign', schedule: '*/30 * * * *', run: () => this.reassign() });
     this.r.define({ key: 'billing.renew', schedule: '0 9 * * *', run: () => this.billing.renewDue() });
@@ -74,7 +80,7 @@ export class LiteRoutines implements OnModuleInit {
         OR: [{ nextCollectAt: null }, { nextCollectAt: { lte: now } }],
         store: { deletedAt: null },
       },
-      include: { store: { select: { ownerId: true } } },
+      include: { store: { select: { ownerId: true, tone: true } } },
       take: 500,
     });
     const subs = new Map(
@@ -90,7 +96,7 @@ export class LiteRoutines implements OnModuleInit {
         continue;
       }
       if ((ch === 'ig' || ch === 'th') && api >= 50) continue; // 다음 차례에
-      const r = await this.collectOne(c, now);
+      const r = await this.collectOne(c, now, toneOf(c.store.tone).commentAutoReply.enabled ? SNS_COLLECT_AUTO_MIN : SNS_COLLECT_MIN);
       if (r.sns) api++;
       else if (r.queued) mac++;
     }
@@ -98,12 +104,12 @@ export class LiteRoutines implements OnModuleInit {
   }
 
   /** 연결 하나 수집: ig · th 는 바로, 맥 채널은 *.reviews 작업 (같은 연결의 작업이 이미 있으면 하나로) */
-  private async collectOne(c: Connection, now = new Date()) {
+  private async collectOne(c: Connection, now = new Date(), snsMin = SNS_COLLECT_MIN) {
     const ch = c.channel as ChannelKey;
     const sns = ch === 'ig' || ch === 'th';
     await this.prisma.connection.update({
       where: { id: c.id },
-      data: { nextCollectAt: new Date(now.getTime() + (sns ? SNS_COLLECT_MIN : MAC_COLLECT_MIN) * 60_000) },
+      data: { nextCollectAt: new Date(now.getTime() + (sns ? snsMin : MAC_COLLECT_MIN) * 60_000) },
     });
     if (sns) {
       const r = await this.sns.sync(c);
@@ -179,6 +185,72 @@ export class LiteRoutines implements OnModuleInit {
     return { stats, reviews };
   }
 
+  /**
+   * 댓글 자동 답글 (인스타 · 스레드): 켜 둔 매장만, 댓글이 달린 뒤 50 ~ 60분(댓글마다 다르게)에 AI 초안 첫 번째로 단다.
+   * 켠 시각 전 댓글 · 3시간 넘게 늦은 댓글 · 사실을 묻는 질문 · 앱에서 이미 답한 댓글은 건너뛴다.
+   * 여기서는 등록 대기(queued)로만 바꾸고 올리기는 sns.replies(1분마다)가 한다.
+   */
+  async commentAutoReply(now = new Date()) {
+    const t = now.getTime();
+    const stores = (
+      await this.prisma.store.findMany({
+        where: { deletedAt: null },
+        select: { id: true, tone: true, owner: { select: { subscription: true } } },
+      })
+    ).filter((s) => toneOf(s.tone).commentAutoReply.enabled && allowsAutoReply(effectivePlan(s.owner.subscription)));
+    let queued = 0;
+    let skipped = 0;
+    let waiting = 0;
+    for (const s of stores) {
+      const since = toneOf(s.tone).commentAutoReply.since;
+      const L = await this.prisma.inboxItem.findMany({
+        where: {
+          storeId: s.id,
+          channel: { in: ['ig', 'th'] },
+          kind: 'comment',
+          replyStatus: { in: ['none', 'drafting', 'ready'] },
+          writtenAt: { gte: new Date(t - COMMENT_AUTO_MIN - COMMENT_AUTO_SPAN - COMMENT_AUTO_LATE), lte: new Date(t - COMMENT_AUTO_MIN) },
+        },
+        orderBy: { writtenAt: 'asc' },
+        take: 50,
+      });
+      const due = L.filter((x) => commentAutoDue(x.id, x.writtenAt, t, since) && !asksFact(x.body));
+      let needDraft = false;
+      for (const it of due) {
+        // 초안이 아직이면 다음 차례에 (초안이 아예 없으면 만들게 한다)
+        if (it.replyStatus !== 'ready' || !it.drafts.length) {
+          waiting++;
+          if (it.replyStatus === 'none' && !it.drafts.length) needDraft = true;
+          continue;
+        }
+        const c = await this.sns.connectionFor(s.id, it.channel as 'ig' | 'th');
+        const o = this.sns.oauthOf(c);
+        if (!o) {
+          skipped++;
+          continue;
+        }
+        // 사장님이 앱에서 이미 답했으면 그 답글로 '등록됨'
+        const mine = await this.sns.ownReply(it.channel as 'ig' | 'th', o, it.externalId);
+        if (mine != null) {
+          await this.prisma.inboxItem.updateMany({
+            where: { id: it.id, replyStatus: 'ready' },
+            data: { replyStatus: 'posted', replyBody: mine || it.drafts[0], replyAt: new Date(), replyError: null },
+          });
+          skipped++;
+          continue;
+        }
+        // 그 사이 사장님이 직접 등록했으면 건너뛴다 (한 번만 잡는다)
+        const r = await this.prisma.inboxItem.updateMany({
+          where: { id: it.id, replyStatus: 'ready' },
+          data: { replyStatus: 'queued', replyBody: it.drafts[0], replyError: null, replyAuto: true },
+        });
+        if (r.count) queued++;
+      }
+      if (needDraft) await this.planner.afterCollect(s.id).catch(() => undefined);
+    }
+    return { stores: stores.length, queued, skipped, waiting };
+  }
+
   /** 자동 답글: 자동 답글 요금제 + 켜 둔 매장, 정한 시각에 긍정 · 별점 기준 이상만 (부정은 늘 사람이) */
   async autoReply(now = new Date()) {
     const hm = kstHm(now);
@@ -192,7 +264,14 @@ export class LiteRoutines implements OnModuleInit {
       if (!tone.autoReply.enabled || !autoReplyDue(tone.autoReply.at, hm, 10)) continue;
       if (!allowsAutoReply(effectivePlan(s.owner.subscription))) continue;
       const items = await this.prisma.inboxItem.findMany({
-        where: { storeId: s.id, replyStatus: 'ready', aiSentiment: 'pos', writtenAt: { gte: new Date(now.getTime() - 30 * DAY) } },
+        // 인스타 · 스레드 댓글은 '댓글 자동 답글'(commentAutoReply, 기본 꺼짐)이 맡는다
+        where: {
+          storeId: s.id,
+          kind: 'review',
+          replyStatus: 'ready',
+          aiSentiment: 'pos',
+          writtenAt: { gte: new Date(now.getTime() - 30 * DAY) },
+        },
         take: 50,
       });
       for (const it of items.filter((x) => autoReplyEligible(x, tone))) {

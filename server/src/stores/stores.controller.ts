@@ -32,6 +32,10 @@ class AutoReplyDto {
   @IsOptional() @Matches(/^(\d{2}:\d{2}|now)$/) at?: string;
 }
 
+class CommentAutoReplyDto {
+  @IsOptional() @IsBoolean() enabled?: boolean;
+}
+
 class ToneDto {
   /** 말투 템플릿 id (null 이면 고르지 않음) */
   @IsOptional() @IsString() @MaxLength(60) templateId?: string | null;
@@ -41,6 +45,7 @@ class ToneDto {
   @IsOptional() @IsString() @MaxLength(60) signature?: string;
   @IsOptional() @IsArray() @IsString({ each: true }) bannedWords?: string[];
   @IsOptional() @IsObject() @ValidateNested() @Type(() => AutoReplyDto) autoReply?: AutoReplyDto;
+  @IsOptional() @IsObject() @ValidateNested() @Type(() => CommentAutoReplyDto) commentAutoReply?: CommentAutoReplyDto;
 }
 
 class UpdateStoreDto {

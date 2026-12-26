@@ -51,6 +51,12 @@ export default function SignupPage() {
   const [busy, setBusy] = useState(false);
   const [agree, setAgree] = useState<Record<string, boolean>>({});
 
+  // 이미 다 채운 사장님이 예전 주소(/signup)로 다시 들어오면(앱이 마지막 화면을 되살리거나 뒤로 가기) 바로 홈으로
+  useEffect(() => {
+    const m = me.data;
+    if (m && m.profileComplete && m.termsAgreed && !busy) router.replace('/');
+  }, [me.data, busy, router]);
+
   useEffect(() => {
     const m = me.data;
     if (!m) return;

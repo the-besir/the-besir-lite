@@ -9,7 +9,7 @@ import { BillingService } from '../billing/billing.service';
 import { litePhase } from '../common/env';
 import { kstHm } from '../common/kst';
 import { InboxService } from '../inbox/inbox.service';
-import { asksFact, COMMENT_AUTO_LATE, COMMENT_AUTO_MIN, COMMENT_AUTO_SPAN, commentAutoDue } from '../inbox/comment-auto';
+import { COMMENT_AUTO_LATE, COMMENT_AUTO_MIN, COMMENT_AUTO_SPAN, commentAutoDue, isQuestion } from '../inbox/comment-auto';
 import { AiPlanner } from '../ai/ai-planner.service';
 import { JobsService } from '../jobs/jobs.service';
 import { kindFor } from '../jobs/kinds';
@@ -214,7 +214,8 @@ export class LiteRoutines implements OnModuleInit {
         orderBy: { writtenAt: 'asc' },
         take: 50,
       });
-      const due = L.filter((x) => commentAutoDue(x.id, x.writtenAt, t, since) && !asksFact(x.body));
+      // 질문 댓글은 사장님이 직접 답한다
+      const due = L.filter((x) => commentAutoDue(x.id, x.writtenAt, t, since) && !isQuestion(x.body));
       let needDraft = false;
       for (const it of due) {
         // 초안이 아직이면 다음 차례에 (초안이 아예 없으면 만들게 한다)

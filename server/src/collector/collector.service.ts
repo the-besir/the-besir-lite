@@ -22,7 +22,7 @@ import { PosService } from '../pos/pos.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { J } from '../prisma/json';
 import { isSalesKind, SalesService } from '../sales/sales.service';
-import { parsePlaceStats, parseReviews } from './results';
+import { FAIL_STREAK, failStreakAlert, parsePlaceStats, parseReviews } from './results';
 
 /** 추가 인증은 4분까지 기다린다 */
 export const CHALLENGE_MS = 4 * 60_000;
@@ -161,7 +161,38 @@ export class CollectorService {
     if (Array.isArray(summary.reviews)) summary = { ...summary, reviews: (summary.reviews as unknown[]).length };
     if (Array.isArray(summary.orders)) summary = { ...summary, orders: (summary.orders as unknown[]).length };
     await this.jobs.complete(j.id, summary);
+    await this.watchStreak(j).catch(() => undefined);
     return { ok: true };
+  }
+
+  /**
+   * 같은 연결의 같은 수집이 FAIL_STREAK 번 연달아 최종 실패하면 운영자에게 한 번 알리고, 다시 되면 한 번 더 알린다.
+   * 사이트가 자동 접속을 막는 것처럼 '다시 로그인'으로 잡히지 않는 실패도 놓치지 않게 (로그인 · 답글 작업은 사장님이 따로 알림을 받는다)
+   */
+  private async watchStreak(j: Job) {
+    if (!j.connectionId || isLoginKind(j.kind) || isReplyKind(j.kind)) return;
+    const recent = await this.prisma.job.findMany({
+      where: { connectionId: j.connectionId, kind: j.kind, state: { in: ['done', 'failed'] } },
+      orderBy: { finishedAt: 'desc' },
+      take: FAIL_STREAK + 1,
+      select: { id: true, state: true, error: true },
+    });
+    if (recent[0]?.id !== j.id) return;
+    const alert = failStreakAlert(recent.map((x) => x.state));
+    if (!alert) return;
+    const c = await this.prisma.connection.findUnique({ where: { id: j.connectionId }, include: { store: { select: { name: true } } } });
+    if (!c) return;
+    const label = CHANNELS[c.channel as ChannelKey]?.label ?? c.channel;
+    await this.notes.notifyOperators(
+      alert === 'fail' ? 'collector.streak' : 'collector.recovered',
+      alert === 'fail'
+        ? {
+            title: `${c.store.name} ${label} 수집이 계속 실패해요`,
+            body: `맥미니가 ${j.kind} 를 ${FAIL_STREAK}번 연달아 못 했어요. 마지막 오류: ${(recent[0].error ?? '').slice(0, 120)}`,
+            link: '/workers',
+          }
+        : { title: `${c.store.name} ${label} 수집이 다시 돼요`, body: `${j.kind} 가 다시 성공했어요.`, link: '/workers' },
+    );
   }
 
   private async handleDone(j: Job, result: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -296,6 +327,7 @@ export class CollectorService {
     const final = await this.jobs.fail(j.id, d.error, retry, { screenshot: shot });
     const p = (j.params ?? {}) as P;
     if (final && j.kind === 'pos.build') await this.pos.buildFailed(j, d.error);
+    if (final) await this.watchStreak(j).catch(() => undefined);
     if (j.connectionId && (d.needsLogin || (final && isLoginKind(j.kind)))) {
       const c = await this.prisma.connection.update({
         where: { id: j.connectionId },

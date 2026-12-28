@@ -62,3 +62,17 @@ export function parsePlaceStats(result: unknown) {
     rating: numOrNull(r.rating),
   };
 }
+
+/** 같은 연결 · 같은 수집이 이만큼 연달아 최종 실패하면 운영자에게 알린다 */
+export const FAIL_STREAK = 3;
+
+/**
+ * 방금 끝난 작업을 포함한 최근 결과(최신부터, done · failed)로 알릴 일을 고른다.
+ * 실패로 막 FAIL_STREAK 번째가 됐으면 'fail', 성공인데 바로 앞이 FAIL_STREAK 번 연속 실패였으면 'recover'.
+ */
+export function failStreakAlert(recent: string[]): 'fail' | 'recover' | null {
+  const failed = (xs: string[]) => xs.length === FAIL_STREAK && xs.every((s) => s === 'failed');
+  if (recent[0] === 'failed') return failed(recent.slice(0, FAIL_STREAK)) && recent[FAIL_STREAK] !== 'failed' ? 'fail' : null;
+  if (recent[0] === 'done') return failed(recent.slice(1, FAIL_STREAK + 1)) ? 'recover' : null;
+  return null;
+}

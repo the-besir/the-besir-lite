@@ -74,7 +74,7 @@ describe('loginWith 간편가입 약관 저장', () => {
       },
     };
     const audit = { log: jest.fn(() => Promise.resolve()) };
-    const svc = new AuthService(prisma as never, { sign: () => 'tok' } as never, { me: (id: string) => Promise.resolve({ id }) } as never, audit as never, {} as never);
+    const svc = new AuthService(prisma as never, { sign: () => 'tok' } as never, { me: (id: string) => Promise.resolve({ id }) } as never, audit as never, {} as never, {} as never);
     return { svc, prisma, audit };
   }
   const p = (agreedTerms?: string[]): SocialProfile => ({ provider: 'kakao', id: 'k1', name: null, email: null, avatarUrl: null, phone: null, gender: null, ageRange: null, ...(agreedTerms ? { agreedTerms } : {}) });
@@ -112,7 +112,7 @@ describe('가입 정보 화면 약관 동의 (애플 등)', () => {
       updateProfile: jest.fn(() => Promise.resolve({ id: 'u1' })),
     };
     const audit = { log: jest.fn(() => Promise.resolve()) };
-    const svc = new AuthService(prisma as never, {} as never, account as never, audit as never, {} as never);
+    const svc = new AuthService(prisma as never, {} as never, account as never, audit as never, {} as never, {} as never);
     return { svc, prisma, account, audit };
   }
   const base = { name: '김사장', gender: 'F' as const, ageRange: '30-39' as const, phone: '010-1111-2222' };

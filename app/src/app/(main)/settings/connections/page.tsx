@@ -182,7 +182,11 @@ export default function ConnectionsPage() {
           </div>
         }
       >
-        <p className="text-base text-ink-2">저장된 로그인 정보를 바로 지우고, 새 {off && (hasDeliverySales(off.channel) || off.channel === 'pos') ? '주문 · 매출을' : '리뷰를'} 더 가져오지 않아요. 이미 가져온 것은 남아 있어요.</p>
+        {off && (off.channel === 'ig' || off.channel === 'th') ? (
+          <p className="text-base text-ink-2">연결 정보를 바로 지우고, 가져온 댓글 · 게시물 기록도 지워져요. 지운 기록은 되돌릴 수 없어요.</p>
+        ) : (
+          <p className="text-base text-ink-2">저장된 로그인 정보를 바로 지우고, 새 {off && (hasDeliverySales(off.channel) || off.channel === 'pos') ? '주문 · 매출을' : '리뷰를'} 더 가져오지 않아요. 이미 가져온 것은 남아 있어요.</p>
+        )}
       </Sheet>
     </div>
   );

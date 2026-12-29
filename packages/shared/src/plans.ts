@@ -62,3 +62,10 @@ export const isPaidPlan = (k: string | null | undefined) => !!k && k !== 'free' 
 export function won(n: number): string {
   return n.toLocaleString('ko-KR') + '원';
 }
+
+/**
+ * Meta 앱 검수 심사자 계정의 이메일 도메인 (server auth/review-login.ts 의 meta-review).
+ * 결제 없이 1년 구독이라 요금제 변경 · 결제 버튼을 보여 주지 않는다
+ */
+export const META_REVIEW_DOMAIN = '@meta-review.the-besir.com';
+export const isMetaReviewEmail = (email: string | null | undefined) => !!email?.toLowerCase().endsWith(META_REVIEW_DOMAIN);

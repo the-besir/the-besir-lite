@@ -1,6 +1,6 @@
 'use client';
 
-import { PLAN_KEYS, type PlanKey, planOf, PLANS, won } from '@lite/shared';
+import { isMetaReviewEmail, PLAN_KEYS, type PlanKey, planOf, PLANS, won } from '@lite/shared';
 import { Badge, Button, Card, Meter, cn, Check, ChevronRight, CreditCard, Minus } from '@lite/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -34,6 +34,8 @@ export default function PlanPage() {
   const cur = planOf(sub.plan);
   // 앱 스토어 정책: 앱 안에서는 결제하지 않고 웹으로 보낸다 (docs/PLAN.md 10장)
   const inApp = bridge?.isApp;
+  // Meta 검수 심사자 계정: 결제 없이 1년 구독이라 요금제 변경 · 결제 · 해지 버튼을 두지 않는다
+  const reviewer = isMetaReviewEmail(me?.email);
 
   return (
     <div className="max-w-3xl lg:mx-auto">
@@ -48,7 +50,7 @@ export default function PlanPage() {
         </div>
         <p className="mt-1 text-sm text-ink-2">
           {sub.currentPeriodEnd && sub.plan !== 'free'
-            ? `${sub.cancelAtPeriodEnd ? '이용 종료일' : '다음 결제일'} ${new Date(sub.currentPeriodEnd).toLocaleDateString('ko-KR')}`
+            ? `${sub.cancelAtPeriodEnd || reviewer ? '이용 종료일' : '다음 결제일'} ${new Date(sub.currentPeriodEnd).toLocaleDateString('ko-KR')}`
             : '요금제를 결제하면 리뷰 답글 · 게시글 · 채널 연결을 바로 쓸 수 있어요.'}
         </p>
         {sub.plan !== 'free' && <div className="mt-5 grid gap-x-10 gap-y-4 sm:grid-cols-3">
@@ -61,7 +63,7 @@ export default function PlanPage() {
             <Link href="/settings/billing" className="flex min-h-11 min-w-0 items-center gap-2">
               <CreditCard className="size-5 shrink-0 text-ink-2" /> {sub.card.brand} •••• {sub.card.last4} <ChevronRight className="size-4 text-ink-2" />
             </Link>
-            {!inApp && (
+            {!inApp && !reviewer && (
               <Button variant="ghost" size="xs" className="relative -mr-2 ml-auto after:absolute after:-inset-2" onClick={async () => (sub.cancelAtPeriodEnd ? await api.resume() : await api.cancel(), invalidate('subscription'), refresh())}>
                 {sub.cancelAtPeriodEnd ? '해지 취소' : '구독 해지'}
               </Button>
@@ -70,7 +72,12 @@ export default function PlanPage() {
         )}
       </Card>
 
-      {inApp ? (
+      {reviewer ? (
+        <Card className="text-center">
+          <p className="text-base font-semibold">검수용 계정은 요금제를 바꿀 수 없어요</p>
+          <p className="mt-1 text-sm text-ink-2">모든 기능을 결제 없이 쓸 수 있어요.</p>
+        </Card>
+      ) : inApp ? (
         // 앱 심사(App Store 3.1.1 · Play 결제 정책): 앱 안에서는 바깥 결제로 보내는 버튼 · 링크 · 안내 문구를 두지 않는다
         <Card className="text-center">
           <p className="text-base font-semibold">앱에서는 요금제를 바꿀 수 없어요</p>

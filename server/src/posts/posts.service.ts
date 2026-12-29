@@ -8,6 +8,7 @@ import { aiPostsLeft } from '../billing/limits';
 import { AccountService } from '../core/account.service';
 import { MediaCompressor } from '../files/media-compress';
 import { StorageService } from '../files/storage.service';
+import { MetaPurge } from '../core/meta-purge.service';
 import { MetaClient, type PubMedia } from '../meta/meta.client';
 import { SnsService } from '../meta/sns.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -73,6 +74,7 @@ export class PostsService {
     private readonly video: VideoRenderer,
     private readonly compressor: MediaCompressor,
     private readonly storage: StorageService,
+    private readonly purge: MetaPurge,
   ) {}
 
   /** AI 게시글 3안 (사람이 기다림) */
@@ -196,15 +198,7 @@ export class PostsService {
     const media = await this.prisma.postMedia.findMany({ where: { postId: id } });
     await this.prisma.post.delete({ where: { id } });
     // 다른 게시물이 같은 파일을 쓰지 않을 때만 지운다
-    const urls = [...new Set(media.flatMap((m) => [m.url, m.sourceUrl, m.overlayUrl]).filter((x): x is string => !!x))];
-    for (const url of urls) {
-      const used = await this.prisma.postMedia.count({ where: { OR: [{ url }, { sourceUrl: url }, { overlayUrl: url }] } });
-      if (used) continue;
-      await this.storage
-        .remove(url)
-        .then(() => this.prisma.file.deleteMany({ where: { url } }))
-        .catch((e: Error) => this.logger.warn(`파일 지우기 실패 ${url}: ${e.message}`));
-    }
+    await this.purge.removeFiles(media.flatMap((m) => [m.url, m.sourceUrl, m.overlayUrl]));
     return { deleted: true };
   }
 

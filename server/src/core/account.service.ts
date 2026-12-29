@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { PLANS, REQUIRED_CONSENTS, type AgeRange, type Gender, type LoginProvider, type Me, type PlanMeta, type ProfileInput, type SetupChannel, type SetupState, type Subscription as SubView } from '@lite/shared';
+import { isMetaReviewEmail, PLANS, REQUIRED_CONSENTS, type AgeRange, type Gender, type LoginProvider, type Me, type PlanMeta, type ProfileInput, type SetupChannel, type SetupState, type Subscription as SubView } from '@lite/shared';
 import { phoneOf } from '../auth/oauth-providers';
 import type { Subscription } from '@prisma/client';
 import { effectivePlan } from '../billing/limits';
@@ -155,8 +155,7 @@ export class AccountService {
  * Meta 앱 검수 심사자 계정의 이메일 도메인 (auth/review-login.ts). 시험 계정(@review.the-besir.com)과 달리
  * 인스타 · 스레드를 실제로 연결하고 답글 · 게시물도 바깥에 나간다. 처음 시작 튜토리얼만 건너뛴다.
  */
-export const META_REVIEW_DOMAIN = '@meta-review.the-besir.com';
-export const isMetaReviewEmail = (email: string | null | undefined) => !!email?.toLowerCase().endsWith(META_REVIEW_DOMAIN);
+export { META_REVIEW_DOMAIN, isMetaReviewEmail } from '@lite/shared';
 
 export const isReviewEmail = (email: string | null | undefined) => !!email?.toLowerCase().endsWith('@review.the-besir.com');
 

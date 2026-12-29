@@ -11,6 +11,7 @@ import { fetchJson, form } from '../common/http';
 import { AccountService } from '../core/account.service';
 import { AuditService } from '../core/audit.service';
 import { ConnectionOps } from '../core/connection-ops.service';
+import { MetaPurge } from '../core/meta-purge.service';
 import { JobsService } from '../jobs/jobs.service';
 import { kindFor } from '../jobs/kinds';
 import type { MetaOauth } from '../meta/meta.client';
@@ -45,6 +46,7 @@ export class ConnectionsService {
     private readonly audit: AuditService,
     private readonly jwt: JwtService,
     private readonly sns: SnsService,
+    private readonly purge: MetaPurge,
   ) {}
 
   async list(u: AuthUser, storeId: string) {
@@ -167,7 +169,9 @@ export class ConnectionsService {
   async remove(u: AuthUser, id: string) {
     const { conn } = await this.access.connection(u, id);
     await this.ops.disconnect(conn);
-    await this.audit.log({ actorId: u.id, action: 'connection.delete', target: 'Connection', targetId: id, diff: { channel: conn.channel } });
+    // 인스타 · 스레드는 끊으면 그 채널에서 가져온 댓글 · 게시물 · 지표도 지운다 (Meta 검수 설명대로)
+    const purged = conn.channel === 'ig' || conn.channel === 'th' ? await this.purge.purge([conn.storeId], [conn.channel]) : null;
+    await this.audit.log({ actorId: u.id, action: 'connection.delete', target: 'Connection', targetId: id, diff: { channel: conn.channel, ...(purged ? { purged } : {}) } });
     return { ok: true };
   }
 
@@ -250,7 +254,7 @@ export class ConnectionsService {
 
   /**
    * Meta 가 알려 줌: 사용자가 인스타 · 스레드 설정에서 우리 앱을 지웠거나(deauthorize) 데이터 삭제를 요청함(deletion).
-   * 그 계정의 연결을 끊고 토큰을 지운다. 수집한 댓글 · 게시물 기록은 매장 것이라 남기고, deletion 이면 그 채널 수신함도 지운다
+   * 그 계정의 연결을 끊고 토큰을 지운다. deletion 이면 그 채널에서 가져온 댓글 · 게시물 · 지표 · 리포트도 지운다 (끊기 · 탈퇴와 같은 범위)
    */
   async metaCallback(channel: string, kind: 'deauthorize' | 'deletion', signed: string | undefined) {
     if (channel !== 'ig' && channel !== 'th') throw new BadRequestException('모르는 채널이에요.');
@@ -264,8 +268,8 @@ export class ConnectionsService {
     });
     for (const c of hit) {
       await this.ops.disconnect(c);
-      if (kind === 'deletion') await this.prisma.inboxItem.deleteMany({ where: { storeId: c.storeId, channel } });
-      await this.audit.log({ actorId: null, action: `connection.meta-${kind}`, target: 'Connection', targetId: c.id, diff: { channel, metaUser: req.user_id } });
+      const purged = kind === 'deletion' ? await this.purge.purge([c.storeId], [channel]) : null;
+      await this.audit.log({ actorId: null, action: `connection.meta-${kind}`, target: 'Connection', targetId: c.id, diff: { channel, metaUser: req.user_id, ...(purged ? { purged } : {}) } });
     }
     if (kind === 'deauthorize') return { ok: true, matched: hit.length };
     const code = `del_${randomToken(9)}`;

@@ -8,6 +8,7 @@ import { DEFAULT_TONE } from '../views/views';
 import { AccountService } from '../core/account.service';
 import { AuditService } from '../core/audit.service';
 import { ConnectionOps } from '../core/connection-ops.service';
+import { MetaPurge } from '../core/meta-purge.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NiceClient } from '../billing/nice.client';
 import { decryptField } from '../common/crypto';
@@ -25,6 +26,7 @@ export class AuthService {
     private readonly account: AccountService,
     private readonly audit: AuditService,
     private readonly conns: ConnectionOps,
+    private readonly purge: MetaPurge,
   ) {}
 
   private token(u: Pick<User, 'id' | 'role'>) {
@@ -215,10 +217,14 @@ export class AuthService {
     return { token: this.token(u), me: await this.account.me(u.id) };
   }
 
-  /** 탈퇴: 연결 · 비번 · 세션 삭제, 맥 프로필 삭제 작업, 구독 해지, 개인정보 지움 */
+  /**
+   * 탈퇴: 연결 · 비번 · 세션 삭제, 맥 프로필 삭제 작업, 구독 해지, 개인정보 지움.
+   * 인스타 · 스레드에서 가져온 댓글 · 게시물 · 미디어 파일 · 지표 · 그 주 리포트는 모든 매장에서 지운다 (네이버 · 배달앱 기록은 그대로)
+   */
   async deleteMe(userId: string) {
     const stores = await this.prisma.store.findMany({ where: { ownerId: userId }, include: { connections: true } });
     for (const s of stores) for (const c of s.connections) await this.conns.disconnect(c);
+    const purged = await this.purge.purge(stores.map((s) => s.id), ['ig', 'th']);
     await this.prisma.store.updateMany({ where: { ownerId: userId }, data: { deletedAt: new Date() } });
     await this.prisma.subscription.updateMany({
       where: { userId },
@@ -248,7 +254,7 @@ export class AuthService {
         avatarUrl: null,
       },
     });
-    await this.audit.log({ actorId: userId, action: 'user.delete', target: 'User', targetId: userId, ...(kakao ? { diff: { kakaoUnlink: kakao } } : {}) });
+    await this.audit.log({ actorId: userId, action: 'user.delete', target: 'User', targetId: userId, diff: { purged, ...(kakao ? { kakaoUnlink: kakao } : {}) } });
     return { ok: true };
   }
 }

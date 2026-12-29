@@ -40,7 +40,7 @@ function make(users: U[], accounts: A[]) {
   const jwt = { sign: jest.fn(() => 'tok') };
   const account = { me: jest.fn((id: string) => Promise.resolve({ id })) };
   const audit = { log: jest.fn(() => Promise.resolve()) };
-  return { svc: new AuthService(prisma as never, jwt as never, account as never, audit as never, {} as never), users, accounts, audit };
+  return { svc: new AuthService(prisma as never, jwt as never, account as never, audit as never, {} as never, {} as never), users, accounts, audit };
 }
 
 const apple = (id: string, email: string | null): SocialProfile => ({ provider: 'apple', id, name: null, email, avatarUrl: null, phone: null, gender: null, ageRange: null });

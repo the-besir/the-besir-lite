@@ -13,12 +13,14 @@ import { DevicePushProvider } from '../notifications/push';
 import { AccountService } from './account.service';
 import { AuditService } from './audit.service';
 import { ConnectionOps } from './connection-ops.service';
+import { MetaPurge } from './meta-purge.service';
 
 /** 여러 기능이 같이 쓰는 서비스 (대기열 · AI · 알림 · 저장소 · Meta) */
 const SHARED = [
   AuditService,
   AccountService,
   ConnectionOps,
+  MetaPurge,
   JobsService,
   NotificationsService,
   StorageService,

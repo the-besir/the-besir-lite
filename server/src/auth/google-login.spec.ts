@@ -98,7 +98,7 @@ describe('AuthService.operatorFromGoogle', () => {
     const jwt = { sign: jest.fn(() => 'tok') };
     const account = { me: jest.fn((id: string) => Promise.resolve({ id })) };
     const audit = { log: jest.fn(() => Promise.resolve()) };
-    const svc = new AuthService(prisma as never, jwt as never, account as never, audit as never, {} as never);
+    const svc = new AuthService(prisma as never, jwt as never, account as never, audit as never, {} as never, {} as never);
     return { svc, prisma };
   }
   const OLD = { ...process.env };

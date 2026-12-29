@@ -131,7 +131,9 @@ function Composer() {
     }
   }
 
-  async function write() {
+  /** AI 초안: 사진(+메모)을 보고 글 · 해시태그 3안. 위에서 눌러도 6번 글 칸으로 내려가서 보여 준다 */
+  async function write(scroll = false) {
+    if (scroll) document.getElementById('post-text')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setWriting(true);
     setDrafts(null);
     try {
@@ -153,6 +155,20 @@ function Composer() {
     setCaption(list[i].caption);
     setTags(list[i].hashtags);
   }
+
+  // 템플릿에 '제목' 글자 칸이 있으면 고른 초안의 제목을 넣는다 (사장님이 직접 고친 뒤에는 그대로 둔다)
+  const aiTitle = useRef('');
+  const draftTitle = drafts?.[pick]?.title ?? '';
+  useEffect(() => {
+    if (!draftTitle || !tpl?.slots.some((sl) => sl.key === 'title')) return;
+    setTexts((v) => {
+      const cur = v.title ?? '';
+      if (cur && cur !== aiTitle.current) return v;
+      const sl = tpl.slots.find((x) => x.key === 'title')!;
+      aiTitle.current = sl.maxLength ? draftTitle.slice(0, sl.maxLength) : draftTitle;
+      return { ...v, title: aiTitle.current };
+    });
+  }, [draftTitle, tpl]);
 
   /** 템플릿을 입힌 결과를 올린다. 사진: 사진 + 틀 + 글자를 한 장으로. 영상: 틀 + 글자만 투명 PNG 로 올리고 서버가 영상에 입힌다 */
   async function applyTemplate(): Promise<PostMediaInput[]> {
@@ -210,7 +226,7 @@ function Composer() {
 
   return (
     <div>
-      <PageHeader title="게시글 만들기" sub="사진과 한 줄 메모면 더비서가 글을 3가지로 써요" back="/posts" />
+      <PageHeader title="게시글 만들기" sub="사진만 넣고 AI 초안을 누르면 제목 · 글을 3가지로 써요" back="/posts" />
       <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
         <div className="flex min-w-0 flex-col lg:gap-5">
           <Step n={1} title="사진 · 영상" done={media.length > 0}>
@@ -232,6 +248,14 @@ function Composer() {
               )}
             </div>
             <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
+            {media.length > 0 && !drafts && (
+              <div className="mt-4 rounded-2xl bg-tile p-4">
+                <Button block size="lg" variant="dark" onClick={() => write(true)} loading={writing} disabled={uploading}>
+                  <Sparkles className="size-5" /> AI 초안 쓰기
+                </Button>
+                <p className="mt-2 text-center text-xs text-ink-2">사진을 보고 제목 · 글 · 해시태그를 써요. 3번에 메모를 적으면 더 정확해요</p>
+              </div>
+            )}
           </Step>
 
           <Step n={2} title="템플릿" done={!!tpl}>
@@ -329,9 +353,10 @@ function Composer() {
           </Step>
 
           <Step n={6} title="글" done={caption.trim().length > 0}>
+            <div id="post-text" className="scroll-mt-40" aria-hidden />
             {!drafts && !writing && (
-              <Button block size="lg" variant="dark" onClick={write} disabled={!canWrite}>
-                <Sparkles className="size-5" /> 글 3개 만들기
+              <Button block size="lg" variant="dark" onClick={() => write()} disabled={!canWrite}>
+                <Sparkles className="size-5" /> AI 초안 쓰기
               </Button>
             )}
             {writing && (
@@ -359,7 +384,7 @@ function Composer() {
                     </button>
                   ))}
                 </div>
-                <Button variant="secondary" size="sm" className="mt-4" onClick={write}>
+                <Button variant="secondary" size="sm" className="mt-4" onClick={() => write()}>
                   <Refresh className="size-4" /> 다시 쓰기
                 </Button>
               </>

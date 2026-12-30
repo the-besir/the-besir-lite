@@ -16,6 +16,10 @@ const STYLES: { value: ToneSettings['style']; label: string; sample: string }[] 
   { value: 'calm', label: '담백하게', sample: '감사합니다. 늘 같은 맛으로 기다리겠습니다.' },
 ];
 
+/** 답글에 넣지 않을 말: 30개까지, 자주 넣는 예 */
+const MAX_BANNED = 30;
+const BAN_SUGGEST = ['서비스', '할인', '무료', '환불', '최고'];
+
 /** 자동 답글 줄마다 짧은 설명 */
 const AUTO_NOTE: Record<AutoReplyChannel, string> = {
   naver: '좋은 리뷰에 정한 때 달아요',
@@ -46,6 +50,13 @@ export default function TonePage() {
 
   if (!t || !store) return null;
   const set = (p: Partial<ToneSettings>) => setT({ ...t, ...p });
+  // 넣지 않을 말: 같은 말은 한 번만, 30개까지 (서버도 30개까지 받는다)
+  const addBan = (w: string) => {
+    const v = w.trim();
+    if (!v || t.bannedWords.length >= MAX_BANNED) return;
+    if (!t.bannedWords.includes(v)) set({ bannedWords: [...t.bannedWords, v] });
+    setNewBan('');
+  };
   // 리뷰(인스타 · 스레드 댓글 말고)를 하나라도 켰으면 별점 기준 · 네이버 시각을 보여 준다
   const reviewOn = linked.some((ch) => ch !== 'ig' && ch !== 'th' && t.autoReplies[ch].enabled);
 
@@ -125,26 +136,46 @@ export default function TonePage() {
             <Input value={t.signature} onChange={(e) => set({ signature: e.target.value })} placeholder="- 온기식당 사장 드림" />
           </Field>
           <div className="mt-6">
-            <span className="mb-2 block text-label font-medium text-ink-2">쓰지 말 말</span>
-            <div className="flex flex-wrap gap-2 [&>input]:max-w-48">
-              {t.bannedWords.map((w) => (
-                <Chip key={w} onClick={() => set({ bannedWords: t.bannedWords.filter((x) => x !== w) })}>
-                  {w} <X className="size-4 text-ink-2" />
-                </Chip>
-              ))}
+            <span className="block text-label font-medium text-ink-2">답글에 넣지 않을 말</span>
+            <p className="mt-1 text-label text-ink-2">더비서가 답글 · 게시글을 쓸 때 여기 넣은 말은 빼고 써요. 약속하기 어려운 말이나 다른 가게 이름을 넣어 두세요.</p>
+            <div className="mt-3 flex gap-2">
               <Input
-                inputSize="md" aria-label="쓰지 말 말 추가"
+                aria-label="넣지 않을 말"
                 value={newBan}
+                maxLength={20}
                 onChange={(e) => setNewBan(e.target.value)}
-                placeholder="단어를 적고 엔터"
+                placeholder="예: 서비스"
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && newBan.trim()) {
-                    set({ bannedWords: [...t.bannedWords, newBan.trim()] });
-                    setNewBan('');
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    addBan(newBan);
                   }
                 }}
               />
+              <Button size="lg" variant="secondary" className="shrink-0" disabled={!newBan.trim() || t.bannedWords.length >= MAX_BANNED} onClick={() => addBan(newBan)}>
+                넣기
+              </Button>
             </div>
+            {t.bannedWords.length > 0 ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {t.bannedWords.map((w) => (
+                  <Chip key={w} onClick={() => set({ bannedWords: t.bannedWords.filter((x) => x !== w) })} aria-label={`${w} 빼기`}>
+                    {w} <X className="size-4 text-ink-2" />
+                  </Chip>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-label text-ink-2">아직 넣은 말이 없어요. 아래 예시를 누르면 바로 들어가요.</p>
+            )}
+            {BAN_SUGGEST.some((w) => !t.bannedWords.includes(w)) && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {BAN_SUGGEST.filter((w) => !t.bannedWords.includes(w)).map((w) => (
+                  <Chip key={w} onClick={() => addBan(w)} aria-label={`${w} 넣기`}>
+                    <Plus className="size-4 text-ink-2" /> {w}
+                  </Chip>
+                ))}
+              </div>
+            )}
           </div>
         </Card>
 

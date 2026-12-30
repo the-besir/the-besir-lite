@@ -12,7 +12,7 @@ import type {
   Store as StoreView,
   ToneSettings,
 } from '@lite/shared';
-import { INDUSTRY_LABEL } from '@lite/shared';
+import { INDUSTRY_LABEL, MAX_HASHTAGS } from '@lite/shared';
 import type { Connection, InboxItem, Post, PostMedia, PostTarget, Store } from '@prisma/client';
 
 /** DB 행 → @lite/shared 응답 모양 */
@@ -44,6 +44,7 @@ export function toneOf(v: unknown): ToneSettings {
     emoji: o.emoji ?? true,
     signature: typeof o.signature === 'string' ? o.signature.slice(0, 60) : '',
     bannedWords: strs(o.bannedWords, 30),
+    postTags: [...new Set(strs(o.postTags, 20).map((t) => t.replace(/^#+/, '').replace(/\s+/g, '')).filter(Boolean))].slice(0, MAX_HASHTAGS),
     autoReply: {
       // 네이버 리뷰 자동 답글은 기본으로 켠다 (사장님이 끌 수 있다)
       enabled: ar.enabled ?? true,

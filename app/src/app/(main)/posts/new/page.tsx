@@ -101,13 +101,28 @@ function Composer() {
   const [tags, setTags] = useState<string[]>([]);
   const [tagIn, setTagIn] = useState('');
   /** 해시태그 넣기: 라벨로 하나씩, 인스타 제한에 맞춰 5개까지 */
+  /** 저장해 둔 해시태그. 넣고 빼고 순서를 바꾸면 바로 매장 설정에 저장하고, 새 게시글 · AI 초안에도 그대로 쓴다 */
+  const savedTags = store?.tone.postTags ?? [];
+  const tagTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function changeTags(v: string[]) {
+    setTags(v);
+    if (!storeId) return;
+    if (tagTimer.current) clearTimeout(tagTimer.current);
+    const id = storeId;
+    tagTimer.current = setTimeout(() => {
+      api
+        .updateStore(id, { tone: { postTags: v } })
+        .then(() => invalidate('stores'))
+        .catch((e: Error) => toast(`해시태그를 저장하지 못했어요. ${e.message}`, { tone: 'bad' }));
+    }, 400);
+  }
   function addTag() {
     const L = [...new Set(tagIn.split(/[\s,]+/).map((t) => t.replace(/^#+/, '').trim()).filter((t) => t && !tags.includes(t)))];
     setTagIn('');
     if (!L.length) return;
     const room = MAX_HASHTAGS - tags.length;
     if (L.length > room) toast(`해시태그는 ${MAX_HASHTAGS}개까지예요. 인스타가 그 이상은 받지 않아요`);
-    if (room > 0) setTags([...tags, ...L.slice(0, room)]);
+    if (room > 0) changeTags([...tags, ...L.slice(0, room)]);
   }
   const [when, setWhen] = useState<'now' | 'later'>('now');
   const [at, setAt] = useState(() => {
@@ -195,7 +210,8 @@ function Composer() {
   function choose(list: CaptionDraft[], i: number) {
     setPick(i);
     setCaption(list[i].caption);
-    setTags(list[i].hashtags.slice(0, MAX_HASHTAGS));
+    // 저장해 둔 해시태그가 있으면 그것을 쓰고, 없을 때만 AI 가 고른 것
+    setTags(savedTags.length ? savedTags.slice(0, MAX_HASHTAGS) : list[i].hashtags.slice(0, MAX_HASHTAGS));
   }
 
   // 템플릿에 '제목' 글자 칸이 있으면 고른 초안의 제목을 넣는다 (사장님이 직접 고친 뒤에는 그대로 둔다)
@@ -443,8 +459,10 @@ function Composer() {
                     넣기
                   </Button>
                 </div>
-                {tags.length > 0 && <TagList tags={tags} setTags={setTags} />}
-                {tags.length > 1 && <p className="mt-2 text-xs text-ink-2">끌어서 순서를 바꿀 수 있어요</p>}
+                {tags.length > 0 && <TagList tags={tags} setTags={changeTags} />}
+                <p className="mt-2 text-xs text-ink-2">
+                  {tags.length > 1 ? '끌어서 순서를 바꿀 수 있어요. ' : ''}넣고 빼면 바로 저장돼서 다음 게시글에도 그대로 들어가요
+                </p>
                 {tags.length >= MAX_HASHTAGS && <p className="mt-2 text-xs text-ink-2">인스타는 해시태그를 {MAX_HASHTAGS}개까지만 받아요</p>}
                 {hashtagCount(caption) > 0 && tags.length + hashtagCount(caption) > MAX_HASHTAGS && (
                   <p className="mt-2 text-xs text-bad">글 속 해시태그까지 {tags.length + hashtagCount(caption)}개예요. 인스타는 {MAX_HASHTAGS}개까지라 글 속 해시태그를 빼 주세요</p>

@@ -6,6 +6,7 @@
  */
 import { compressImage, compressedName } from '@lite/ui';
 import type {
+  ToneSettings,
   AiJobState,
   Analytics,
   CaptionDraft,
@@ -63,7 +64,7 @@ export interface Api {
   stores(): Promise<Store[]>;
   searchPlaces(q: string): Promise<PlaceHit[]>;
   createStore(v: { name: string; industry: Industry; address: string; placeId: string | null }): Promise<Store>;
-  updateStore(id: string, v: Partial<Store>): Promise<Store>;
+  updateStore(id: string, v: Partial<Omit<Store, 'tone'>> & { tone?: Partial<ToneSettings> }): Promise<Store>;
   home(storeId: string): Promise<HomeSummary>;
   salesInsights(storeId: string): Promise<SalesInsights>;
   analytics(storeId: string, days: number): Promise<Analytics>;

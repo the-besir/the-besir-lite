@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { INDUSTRY_LABEL } from '@lite/shared';
 import { CurrentUser, Member, Paid } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
@@ -44,6 +44,8 @@ class ToneDto {
   @IsOptional() @IsBoolean() emoji?: boolean;
   @IsOptional() @IsString() @MaxLength(60) signature?: string;
   @IsOptional() @IsArray() @IsString({ each: true }) bannedWords?: string[];
+  /** 게시글 해시태그 (인스타는 5개까지) */
+  @IsOptional() @IsArray() @ArrayMaxSize(5) @IsString({ each: true }) @MaxLength(60, { each: true }) postTags?: string[];
   @IsOptional() @IsObject() @ValidateNested() @Type(() => AutoReplyDto) autoReply?: AutoReplyDto;
   @IsOptional() @IsObject() @ValidateNested() @Type(() => CommentAutoReplyDto) commentAutoReply?: CommentAutoReplyDto;
 }

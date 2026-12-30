@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
-import type { Industry, ToneSettings } from '@lite/shared';
+import { AUTO_REPLY_CHANNELS, isAutoReplyChannel, type AutoReplyChannel, type Industry, type ToneSettings } from '@lite/shared';
 import type { AuthUser } from '../auth/auth.types';
 import { StoreAccess } from '../auth/store-access';
 import { canAddStore } from '../billing/limits';
@@ -62,29 +62,37 @@ export class StoresService {
       industry?: string;
       address?: string;
       placeId?: string | null;
-      tone?: Partial<Omit<ToneSettings, 'autoReply' | 'commentAutoReply' | 'deliveryAutoReply'>> & {
+      tone?: Partial<Omit<ToneSettings, 'autoReply' | 'commentAutoReply' | 'autoReplies'>> & {
         autoReply?: Partial<ToneSettings['autoReply']>;
         commentAutoReply?: { enabled?: boolean };
-        deliveryAutoReply?: { enabled?: boolean };
+        autoReplies?: Partial<Record<string, { enabled?: boolean }>>;
       };
     },
   ) {
     const s = await this.access.store(u, id);
     if (d.industry && !isIndustry(d.industry)) throw new BadRequestException('업종을 골라 주세요.');
     const cur = toneOf(s.tone);
-    // 댓글 자동 답글: 새로 켜면 그 시각부터 달린 댓글에만 (since 는 서버가 정한다)
-    const car = cur.commentAutoReply;
-    const carOn = d.tone?.commentAutoReply?.enabled ?? car.enabled;
-    // 배달앱 리뷰 자동 답글도 같은 방식: 켠 시각 뒤에 쓰인 리뷰에만
-    const dar = cur.deliveryAutoReply ?? { enabled: false, since: null };
-    const darOn = d.tone?.deliveryAutoReply?.enabled ?? dar.enabled;
+    // 연결마다 자동 답글: 새로 켜면 그 시각부터 쓰인 리뷰 · 댓글에만 (since 는 서버가 정한다).
+    // 예전 앱이 보내는 autoReply.enabled(네이버) · commentAutoReply(인스타 · 스레드)도 받는다
+    const asked: Partial<Record<AutoReplyChannel, boolean>> = {};
+    if (d.tone?.autoReply?.enabled !== undefined) asked.naver = d.tone.autoReply.enabled;
+    if (d.tone?.commentAutoReply?.enabled !== undefined) asked.ig = asked.th = d.tone.commentAutoReply.enabled;
+    for (const [ch, v] of Object.entries(d.tone?.autoReplies ?? {}))
+      if (isAutoReplyChannel(ch) && typeof v?.enabled === 'boolean') asked[ch] = v.enabled;
+    const now = new Date().toISOString();
+    const autoReplies = Object.fromEntries(
+      AUTO_REPLY_CHANNELS.map((ch) => {
+        const c = cur.autoReplies[ch];
+        const on = asked[ch] ?? c.enabled;
+        return [ch, { enabled: on, since: on && !c.enabled ? now : on ? c.since : null }];
+      }),
+    );
     const tone = d.tone
       ? toneOf({
           ...cur,
           ...d.tone,
           autoReply: { ...cur.autoReply, ...(d.tone.autoReply ?? {}) },
-          commentAutoReply: { enabled: carOn, since: carOn && !car.enabled ? new Date().toISOString() : car.since },
-          deliveryAutoReply: { enabled: darOn, since: darOn && !dar.enabled ? new Date().toISOString() : dar.since },
+          autoReplies,
         })
       : undefined;
     const placeId =

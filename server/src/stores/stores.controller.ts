@@ -48,7 +48,8 @@ class ToneDto {
   @IsOptional() @IsArray() @ArrayMaxSize(5) @IsString({ each: true }) @MaxLength(60, { each: true }) postTags?: string[];
   @IsOptional() @IsObject() @ValidateNested() @Type(() => AutoReplyDto) autoReply?: AutoReplyDto;
   @IsOptional() @IsObject() @ValidateNested() @Type(() => CommentAutoReplyDto) commentAutoReply?: CommentAutoReplyDto;
-  @IsOptional() @IsObject() @ValidateNested() @Type(() => CommentAutoReplyDto) deliveryAutoReply?: CommentAutoReplyDto;
+  /** 연결마다 자동 답글 { naver: { enabled }, bm: { enabled }, ... } (모르는 채널 · 칸은 서버가 버린다) */
+  @IsOptional() @IsObject() autoReplies?: Record<string, { enabled?: boolean }>;
 }
 
 class UpdateStoreDto {

@@ -2,7 +2,7 @@
  * server ↔ app · admin API 규격 (응답 모양). 경로는 docs/API.md.
  * 날짜는 모두 ISO 문자열.
  */
-import type { ChannelKey, InboxChannel } from './channels';
+import type { AutoReplyChannel, ChannelKey, InboxChannel } from './channels';
 import type { PlanKey } from './plans';
 
 /* ───────── 사장님 ───────── */
@@ -87,10 +87,19 @@ export interface ToneSettings {
   autoReply: { enabled: boolean; minRating: number; at: string /** HH:mm 또는 now(바로) */ };
   /** 인스타 · 스레드 댓글 자동 답글: 댓글이 달린 뒤 50 ~ 60분에 단다. 기본 꺼짐, since 는 켠 시각(서버가 정한다) */
   commentAutoReply: { enabled: boolean; since: string | null };
-  /** 배달앱(배민 등) 리뷰 자동 답글: 기본 꺼짐, 켠 뒤에 쓰인 좋은 리뷰에만. since 는 켠 시각(서버가 정한다) */
-  deliveryAutoReply?: { enabled: boolean; since: string | null };
+  /**
+   * 연결마다 자동 답글 켜기 (2026-12-30). 네이버는 원래 '좋은 리뷰 자동 답글'(기본 켜짐), 인스타 · 스레드는 '댓글 자동 답글',
+   * 배달앱은 기본 꺼짐. since 는 켠 시각(서버가 정한다): 그 뒤에 쓰인 리뷰 · 댓글에만 단다 (null 이면 제한 없음).
+   * autoReply.enabled · commentAutoReply 는 예전 값과 맞춰 서버가 여기서 다시 채운다
+   */
+  autoReplies: Record<AutoReplyChannel, ChannelAutoReply>;
   /** 게시글 해시태그 (# 없이, 5개까지). 게시글 만들기에서 넣고 빼면 바로 저장되고 새 게시글에 그대로 들어간다 */
   postTags?: string[];
+}
+
+export interface ChannelAutoReply {
+  enabled: boolean;
+  since: string | null;
 }
 
 export interface Store {

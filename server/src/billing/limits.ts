@@ -1,6 +1,7 @@
 import {
   CHANNELS,
   PLANS,
+  type AutoReplyChannel,
   type ChannelKey,
   type PlanKey,
   type PlanMeta,
@@ -119,13 +120,14 @@ export function autoReplyEligible(
   return item.rating >= (tone.autoReply.minRating ?? 4);
 }
 
-/** 배달앱 리뷰 자동 답글 대상: 배달앱 자동 답글을 켠 뒤에 쓰인 리뷰 + 좋은 리뷰 기준(긍정 · 별점)은 네이버와 같다 */
-export function deliveryAutoReplyEligible(
-  item: { aiSentiment: string | null; rating: number | null; kind: string; replyStatus: string; drafts: string[]; writtenAt: Date },
-  tone: Pick<ToneSettings, 'autoReply' | 'deliveryAutoReply'>,
+/** 연결마다 자동 답글 대상: 그 연결을 켰고 · 켠 뒤에 쓰인 것 + 좋은 리뷰 기준(긍정 · 별점)은 autoReplyEligible 과 같다 */
+export function channelAutoReplyEligible(
+  item: { channel: string; aiSentiment: string | null; rating: number | null; kind: string; replyStatus: string; drafts: string[]; writtenAt: Date },
+  tone: Pick<ToneSettings, 'autoReply' | 'autoReplies'>,
 ): boolean {
-  const d = tone.deliveryAutoReply;
-  if (!d?.enabled || !d.since || item.writtenAt.getTime() < Date.parse(d.since)) return false;
+  const c = tone.autoReplies[item.channel as AutoReplyChannel];
+  if (!c?.enabled) return false;
+  if (c.since && item.writtenAt.getTime() < Date.parse(c.since)) return false;
   return autoReplyEligible(item, { autoReply: { ...tone.autoReply, enabled: true } });
 }
 

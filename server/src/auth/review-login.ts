@@ -133,7 +133,7 @@ export class ReviewLoginController {
           phone: '01000000000',
           gender: 'M',
           ageRange: '30-39',
-          stores: { create: { name: 'Meta Review Store', industry: 'etc', address: '서울특별시', tone: J({ ...DEFAULT_TONE, autoReply: { ...DEFAULT_TONE.autoReply, enabled: false } }) } },
+          stores: { create: { name: 'Meta Review Store', industry: 'etc', address: '서울특별시', tone: J({ ...DEFAULT_TONE, autoReply: { ...DEFAULT_TONE.autoReply, enabled: false }, autoReplies: { ...DEFAULT_TONE.autoReplies, naver: { enabled: false, since: null } } }) } },
         },
       });
     }

@@ -12,7 +12,7 @@ import type {
   Store as StoreView,
   ToneSettings,
 } from '@lite/shared';
-import { INDUSTRY_LABEL, MAX_HASHTAGS } from '@lite/shared';
+import { AUTO_REPLY_CHANNELS, INDUSTRY_LABEL, MAX_HASHTAGS, hasDeliveryReviews, type AutoReplyChannel, type ChannelAutoReply } from '@lite/shared';
 import type { Connection, InboxItem, Post, PostMedia, PostTarget, Store } from '@prisma/client';
 
 /** DB 행 → @lite/shared 응답 모양 */
@@ -26,8 +26,43 @@ export const DEFAULT_TONE: ToneSettings = {
   templateId: null,
   autoReply: { enabled: true, minRating: 4, at: 'now' },
   commentAutoReply: { enabled: false, since: null },
-  deliveryAutoReply: { enabled: false, since: null },
+  autoReplies: {
+    naver: { enabled: true, since: null },
+    ig: { enabled: false, since: null },
+    th: { enabled: false, since: null },
+    bm: { enabled: false, since: null },
+    cpe: { enabled: false, since: null },
+    ygy: { enabled: false, since: null },
+    bdtg: { enabled: false, since: null },
+  },
 };
+
+const isoOrNull = (v: unknown) => (typeof v === 'string' && Number.isFinite(Date.parse(v)) ? v : null);
+
+/**
+ * 연결마다 자동 답글. 새 칸(autoReplies)이 없으면 예전 값에서: 네이버 = autoReply.enabled(기본 켜짐),
+ * 인스타 · 스레드 = commentAutoReply, 배달앱 = deliveryAutoReply(잠깐 있던 공용 스위치, 기본 꺼짐)
+ */
+export function autoRepliesOf(o: Record<string, unknown>): Record<AutoReplyChannel, ChannelAutoReply> {
+  const map = (o.autoReplies ?? {}) as Partial<Record<string, Partial<ChannelAutoReply>>>;
+  const ar = (o.autoReply ?? {}) as { enabled?: boolean };
+  const car = (o.commentAutoReply ?? {}) as Partial<ChannelAutoReply>;
+  const dar = (o.deliveryAutoReply ?? {}) as Partial<ChannelAutoReply>;
+  const legacy = (ch: AutoReplyChannel): ChannelAutoReply =>
+    ch === 'naver'
+      ? { enabled: ar.enabled ?? true, since: null }
+      : ch === 'ig' || ch === 'th'
+        ? { enabled: car.enabled === true, since: isoOrNull(car.since) }
+        : hasDeliveryReviews(ch)
+          ? { enabled: dar.enabled === true, since: isoOrNull(dar.since) }
+          : { enabled: false, since: null };
+  return Object.fromEntries(
+    AUTO_REPLY_CHANNELS.map((ch) => {
+      const v = map[ch];
+      return [ch, v && typeof v === 'object' ? { enabled: v.enabled === true, since: isoOrNull(v.since) } : legacy(ch)];
+    }),
+  ) as Record<AutoReplyChannel, ChannelAutoReply>;
+}
 
 const STYLES = ['friendly', 'polite', 'cheerful', 'calm'] as const;
 
@@ -35,8 +70,7 @@ const STYLES = ['friendly', 'polite', 'cheerful', 'calm'] as const;
 export function toneOf(v: unknown): ToneSettings {
   const o = (v ?? {}) as Partial<ToneSettings>;
   const ar = (o.autoReply ?? {}) as Partial<ToneSettings['autoReply']>;
-  const car = (o.commentAutoReply ?? {}) as Partial<ToneSettings['commentAutoReply']>;
-  const dar = (o.deliveryAutoReply ?? {}) as Partial<NonNullable<ToneSettings['deliveryAutoReply']>>;
+  const ars = autoRepliesOf(o as Record<string, unknown>);
   const strs = (x: unknown, n: number) =>
     (Array.isArray(x) ? x : []).map((s) => String(s).trim()).filter(Boolean).slice(0, n);
   return {
@@ -48,21 +82,17 @@ export function toneOf(v: unknown): ToneSettings {
     bannedWords: strs(o.bannedWords, 30),
     postTags: [...new Set(strs(o.postTags, 20).map((t) => t.replace(/^#+/, '').replace(/\s+/g, '')).filter(Boolean))].slice(0, MAX_HASHTAGS),
     autoReply: {
-      // 네이버 리뷰 자동 답글은 기본으로 켠다 (사장님이 끌 수 있다)
-      enabled: ar.enabled ?? true,
+      // 네이버 리뷰 자동 답글은 기본으로 켠다 (사장님이 끌 수 있다). enabled 는 autoReplies.naver 와 같은 값
+      enabled: ars.naver.enabled,
       minRating: Math.min(5, Math.max(1, Number(ar.minRating) || 4)),
       at: ar.at === 'now' || (typeof ar.at === 'string' && /^\d{2}:\d{2}$/.test(ar.at)) ? ar.at : 'now',
     },
-    // 인스타 · 스레드 댓글 자동 답글은 기본 꺼짐 (사장님이 켜야 동작)
+    // 인스타 · 스레드 댓글 자동 답글 (예전 값): 둘 중 하나라도 켜면 켜짐, since 는 먼저 켠 쪽
     commentAutoReply: {
-      enabled: car.enabled === true,
-      since: typeof car.since === 'string' && Number.isFinite(Date.parse(car.since)) ? car.since : null,
+      enabled: ars.ig.enabled || ars.th.enabled,
+      since: [ars.ig, ars.th].filter((x) => x.enabled && x.since).map((x) => x.since!).sort()[0] ?? null,
     },
-    // 배달앱 리뷰 자동 답글은 기본 꺼짐 (사장님 가게 화면에 쓰는 일이라 사장님이 켜야 동작)
-    deliveryAutoReply: {
-      enabled: dar.enabled === true,
-      since: typeof dar.since === 'string' && Number.isFinite(Date.parse(dar.since)) ? dar.since : null,
-    },
+    autoReplies: ars,
   };
 }
 

@@ -1,6 +1,6 @@
 import { PLANS } from '@lite/shared';
 import {
-  deliveryAutoReplyEligible,
+  channelAutoReplyEligible,
   aiPostsLeft,
   aiRepliesLeft,
   allowsAutoReply,
@@ -129,22 +129,29 @@ describe('결제', () => {
   });
 });
 
-describe('deliveryAutoReplyEligible', () => {
+describe('channelAutoReplyEligible', () => {
   const since = '2026-12-30T00:00:00.000Z';
-  const item = { aiSentiment: 'pos', rating: 5, kind: 'review', replyStatus: 'ready', drafts: ['감사해요'], writtenAt: new Date('2026-12-30T03:00:00Z') };
-  const tone = (enabled: boolean) => ({ autoReply: { enabled: true, minRating: 4, at: 'now' }, deliveryAutoReply: { enabled, since } });
+  const item = { channel: 'bm', aiSentiment: 'pos', rating: 5, kind: 'review', replyStatus: 'ready', drafts: ['감사해요'], writtenAt: new Date('2026-12-30T03:00:00Z') };
+  const off = { enabled: false, since: null };
+  const tone = (bm: { enabled: boolean; since: string | null }, naver = { enabled: true, since: null }) => ({
+    autoReply: { enabled: naver.enabled, minRating: 4, at: 'now' },
+    autoReplies: { naver, ig: off, th: off, bm, cpe: off, ygy: off, bdtg: off },
+  });
 
-  it('꺼져 있으면 (기본) 달지 않는다', () => {
-    expect(deliveryAutoReplyEligible(item, tone(false))).toBe(false);
-    expect(deliveryAutoReplyEligible(item, { autoReply: tone(true).autoReply })).toBe(false);
+  it('그 연결을 꺼 두면 달지 않는다', () => {
+    expect(channelAutoReplyEligible(item, tone(off))).toBe(false);
+    expect(channelAutoReplyEligible({ ...item, channel: 'cpe' }, tone({ enabled: true, since }))).toBe(false);
   });
   it('켠 뒤에 쓰인 좋은 리뷰만', () => {
-    expect(deliveryAutoReplyEligible(item, tone(true))).toBe(true);
-    expect(deliveryAutoReplyEligible({ ...item, writtenAt: new Date('2026-12-29T10:00:00Z') }, tone(true))).toBe(false);
-    expect(deliveryAutoReplyEligible({ ...item, rating: 3 }, tone(true))).toBe(false);
-    expect(deliveryAutoReplyEligible({ ...item, aiSentiment: 'neg' }, tone(true))).toBe(false);
+    const t = tone({ enabled: true, since });
+    expect(channelAutoReplyEligible(item, t)).toBe(true);
+    expect(channelAutoReplyEligible({ ...item, writtenAt: new Date('2026-12-29T10:00:00Z') }, t)).toBe(false);
+    expect(channelAutoReplyEligible({ ...item, rating: 3 }, t)).toBe(false);
+    expect(channelAutoReplyEligible({ ...item, aiSentiment: 'neg' }, t)).toBe(false);
   });
-  it('네이버 자동 답글을 꺼 두어도 배달앱은 따로 켠다', () => {
-    expect(deliveryAutoReplyEligible(item, { ...tone(true), autoReply: { enabled: false, minRating: 4, at: 'now' } })).toBe(true);
+  it('연결마다 따로: 네이버를 꺼도 배민은, 켠 시각이 없으면(예전 네이버) 제한 없이', () => {
+    expect(channelAutoReplyEligible(item, tone({ enabled: true, since }, off))).toBe(true);
+    expect(channelAutoReplyEligible({ ...item, channel: 'naver', writtenAt: new Date('2026-01-01') }, tone(off))).toBe(true);
+    expect(channelAutoReplyEligible({ ...item, channel: 'naver' }, tone(off, off))).toBe(false);
   });
 });

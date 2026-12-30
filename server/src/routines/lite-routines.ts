@@ -1,10 +1,10 @@
 import { isReviewEmail } from '../core/account.service';
 import { BadRequestException, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { Prisma, type Connection, type Job } from '@prisma/client';
-import { CHANNELS, channelsUpTo, DELIVERY_REVIEWS, hasDeliveryReviews, type ChannelKey } from '@lite/shared';
+import { AUTO_REPLY_CHANNELS, CHANNELS, channelsUpTo, DELIVERY_REVIEWS, hasDeliveryReviews, type ChannelKey } from '@lite/shared';
 import { lastWeek } from '../ai/ai-handlers';
 import { AiQueue } from '../ai/ai-queue.service';
-import { allowsAutoReply, allowsChannel, autoReplyDue, autoReplyEligible, deliveryAutoReplyEligible, effectivePlan } from '../billing/limits';
+import { allowsAutoReply, allowsChannel, autoReplyDue, channelAutoReplyEligible, effectivePlan } from '../billing/limits';
 import { BillingService } from '../billing/billing.service';
 import { litePhase } from '../common/env';
 import { kstHm } from '../common/kst';
@@ -96,7 +96,8 @@ export class LiteRoutines implements OnModuleInit {
         continue;
       }
       if ((ch === 'ig' || ch === 'th') && api >= 50) continue; // 다음 차례에
-      const r = await this.collectOne(c, now, toneOf(c.store.tone).commentAutoReply.enabled ? SNS_COLLECT_AUTO_MIN : SNS_COLLECT_MIN);
+      const ars = toneOf(c.store.tone).autoReplies;
+      const r = await this.collectOne(c, now, (ch === 'ig' || ch === 'th') && ars[ch].enabled ? SNS_COLLECT_AUTO_MIN : SNS_COLLECT_MIN);
       if (r.sns) api++;
       else if (r.queued) mac++;
     }
@@ -198,15 +199,17 @@ export class LiteRoutines implements OnModuleInit {
         select: { id: true, tone: true, owner: { select: { subscription: true } } },
       })
     ).filter((s) => toneOf(s.tone).commentAutoReply.enabled && allowsAutoReply(effectivePlan(s.owner.subscription)));
+    // 인스타 · 스레드는 연결마다 따로 켠다 (since 도 따로)
     let queued = 0;
     let skipped = 0;
     let waiting = 0;
     for (const s of stores) {
-      const since = toneOf(s.tone).commentAutoReply.since;
+      const ars = toneOf(s.tone).autoReplies;
+      const on = (['ig', 'th'] as const).filter((ch) => ars[ch].enabled);
       const L = await this.prisma.inboxItem.findMany({
         where: {
           storeId: s.id,
-          channel: { in: ['ig', 'th'] },
+          channel: { in: on },
           kind: 'comment',
           replyStatus: { in: ['none', 'drafting', 'ready'] },
           writtenAt: { gte: new Date(t - COMMENT_AUTO_MIN - COMMENT_AUTO_SPAN - COMMENT_AUTO_LATE), lte: new Date(t - COMMENT_AUTO_MIN) },
@@ -215,7 +218,7 @@ export class LiteRoutines implements OnModuleInit {
         take: 50,
       });
       // 질문 댓글은 사장님이 직접 답한다
-      const due = L.filter((x) => commentAutoDue(x.id, x.writtenAt, t, since) && !isQuestion(x.body));
+      const due = L.filter((x) => commentAutoDue(x.id, x.writtenAt, t, ars[x.channel as 'ig' | 'th'].since) && !isQuestion(x.body));
       let needDraft = false;
       for (const it of due) {
         // 초안이 아직이면 다음 차례에 (초안이 아예 없으면 만들게 한다)
@@ -252,7 +255,10 @@ export class LiteRoutines implements OnModuleInit {
     return { stores: stores.length, queued, skipped, waiting };
   }
 
-  /** 자동 답글: 자동 답글 요금제 + 켜 둔 매장, 정한 시각에 긍정 · 별점 기준 이상만 (부정은 늘 사람이) */
+  /**
+   * 자동 답글: 자동 답글 요금제 + 연결마다 켠 것만, 긍정 · 별점 기준 이상만 (부정은 늘 사람이).
+   * 네이버는 정한 시각에(또는 바로), 배달앱은 10분마다. 인스타 · 스레드 댓글은 commentAutoReply 가 맡는다
+   */
   async autoReply(now = new Date()) {
     const hm = kstHm(now);
     const stores = await this.prisma.store.findMany({
@@ -262,26 +268,22 @@ export class LiteRoutines implements OnModuleInit {
     let queued = 0;
     for (const s of stores) {
       const tone = toneOf(s.tone);
-      // 네이버 등: '좋은 리뷰 자동 답글' + 정한 시각. 배달앱: '배달앱 리뷰 자동 답글'(기본 꺼짐)을 켰을 때만, 10분마다
-      const main = tone.autoReply.enabled && autoReplyDue(tone.autoReply.at, hm, 10);
-      const delivery = tone.deliveryAutoReply?.enabled === true;
-      if (!main && !delivery) continue;
+      const naverDue = autoReplyDue(tone.autoReply.at, hm, 10);
+      const on = AUTO_REPLY_CHANNELS.filter((ch) => ch !== 'ig' && ch !== 'th' && tone.autoReplies[ch].enabled && (ch !== 'naver' || naverDue));
+      if (!on.length) continue;
       if (!allowsAutoReply(effectivePlan(s.owner.subscription))) continue;
       const items = await this.prisma.inboxItem.findMany({
-        // 인스타 · 스레드 댓글은 '댓글 자동 답글'(commentAutoReply, 기본 꺼짐)이 맡는다
         where: {
           storeId: s.id,
+          channel: { in: on },
           kind: 'review',
           replyStatus: 'ready',
           aiSentiment: 'pos',
-          ...(main && delivery ? {} : { channel: delivery ? { in: DELIVERY_REVIEWS } : { notIn: DELIVERY_REVIEWS } }),
           writtenAt: { gte: new Date(now.getTime() - 30 * DAY) },
         },
         take: 50,
       });
-      const ok = (x: (typeof items)[number]) =>
-        hasDeliveryReviews(x.channel) ? delivery && deliveryAutoReplyEligible(x, tone) : main && autoReplyEligible(x, tone);
-      for (const it of items.filter(ok)) {
+      for (const it of items.filter((x) => channelAutoReplyEligible(x, tone))) {
         try {
           await this.inbox.queueReply(it, it.drafts[0], true);
           queued++;

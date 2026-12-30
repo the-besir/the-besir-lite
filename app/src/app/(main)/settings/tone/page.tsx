@@ -1,7 +1,7 @@
 'use client';
 
-import { planOf, type ToneSettings } from '@lite/shared';
-import { ChevronRight, Pick, Select, Badge, Button, Card, Chip, Field, Input, Switch, Textarea, useToast, Plus, X } from '@lite/ui';
+import { AUTO_REPLY_CHANNELS, CHANNELS, planOf, type AutoReplyChannel, type ToneSettings } from '@lite/shared';
+import { ChannelIcon, ChevronRight, Pick, Select, Badge, Button, Card, Chip, Field, Input, Switch, Textarea, useToast, Plus, X } from '@lite/ui';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/shell';
@@ -16,6 +16,17 @@ const STYLES: { value: ToneSettings['style']; label: string; sample: string }[] 
   { value: 'calm', label: '담백하게', sample: '감사합니다. 늘 같은 맛으로 기다리겠습니다.' },
 ];
 
+/** 자동 답글 줄마다 짧은 설명 */
+const AUTO_NOTE: Record<AutoReplyChannel, string> = {
+  naver: '좋은 리뷰에 정한 때 달아요',
+  ig: '댓글이 달리고 50 ~ 60분 뒤에, 켠 뒤 댓글부터',
+  th: '댓글이 달리고 50 ~ 60분 뒤에, 켠 뒤 댓글부터',
+  bm: '켠 뒤에 쓰인 좋은 리뷰부터',
+  cpe: '켠 뒤에 쓰인 좋은 리뷰부터',
+  ygy: '켠 뒤에 쓰인 좋은 리뷰부터',
+  bdtg: '켠 뒤에 쓰인 좋은 리뷰부터',
+};
+
 export default function TonePage() {
   const { store, me } = useApp();
   const toast = useToast();
@@ -25,6 +36,9 @@ export default function TonePage() {
   const [saving, setSaving] = useState(false);
   const tpls = useQuery('tone-templates', () => api.toneTemplates());
   const canAuto = planOf(me?.subscription?.plan).autoReply;
+  const conns = useQuery(store ? `conns:${store.id}` : null, () => api.connections(store!.id));
+  // 연결된 곳만 (자동 답글을 달 수 있는 곳, 화면 순서는 AUTO_REPLY_CHANNELS)
+  const linked = AUTO_REPLY_CHANNELS.filter((ch) => conns.data?.some((c) => c.channel === ch && c.status !== 'none'));
 
   useEffect(() => {
     if (store) setT(structuredClone(store.tone));
@@ -32,6 +46,8 @@ export default function TonePage() {
 
   if (!t || !store) return null;
   const set = (p: Partial<ToneSettings>) => setT({ ...t, ...p });
+  // 리뷰(인스타 · 스레드 댓글 말고)를 하나라도 켰으면 별점 기준 · 네이버 시각을 보여 준다
+  const reviewOn = linked.some((ch) => ch !== 'ig' && ch !== 'th' && t.autoReplies[ch].enabled);
 
   async function save() {
     setSaving(true);
@@ -133,83 +149,66 @@ export default function TonePage() {
         </Card>
 
         <Card>
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
-                좋은 리뷰 자동 답글 {!canAuto && <Badge>결제 후</Badge>}
-              </h2>
-              <p className="mt-1 text-label text-ink-2">더비서가 좋은 리뷰로 본 것에 고른 말투로 답글을 바로 달아요. 불만 · 아쉬운 리뷰는 리뷰함에 남겨 두고 사장님이 확인한 뒤 등록해요. 인스타 · 스레드 댓글은 아래 '댓글 자동 답글'에서 따로 켜요.</p>
-            </div>
-            <Switch checked={t.autoReply.enabled} disabled={!canAuto} onChange={(v) => set({ autoReply: { ...t.autoReply, enabled: v } })} label="자동 답글" />
-          </div>
+          <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+            자동 답글 {!canAuto && <Badge>결제 후</Badge>}
+          </h2>
+          <p className="mt-1 text-label text-ink-2">
+            연결한 곳마다 켜고 꺼요. 켜 둔 곳은 더비서가 좋은 리뷰로 본 것에 고른 말투로 답글을 달아요. 불만 · 아쉬운 리뷰와 질문 댓글은 리뷰함에 남겨 두고 사장님이 확인한 뒤 등록해요.
+          </p>
           {!canAuto && (
-            <Link href="/settings/plan" className="mt-2 -mb-2 inline-flex h-11 items-center gap-1 text-sm font-medium lg:h-8">
+            <Link href="/settings/plan" className="mt-2 inline-flex h-11 items-center gap-1 text-sm font-medium lg:h-8">
               요금제 보기 <ChevronRight className="size-4" />
             </Link>
           )}
-          {t.autoReply.enabled && (
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <Field label="언제 달까요">
-                <Select
-                  value={t.autoReply.at === 'now' ? 'now' : 'time'}
-                  onChange={(e) => set({ autoReply: { ...t.autoReply, at: e.target.value === 'now' ? 'now' : '21:00' } })}
-                >
-                  <option value="now">리뷰가 오면 바로</option>
-                  <option value="time">하루 한 번 정한 시각에</option>
-                </Select>
-              </Field>
-              {t.autoReply.at === 'now' ? (
-                <Field label="별점이 있는 리뷰는">
-                  <Select value={t.autoReply.minRating} onChange={(e) => set({ autoReply: { ...t.autoReply, minRating: Number(e.target.value) } })}>
-                    <option value={5}>5점만</option>
-                    <option value={4}>4점 이상</option>
+          {conns.data && !linked.length ? (
+            <Link href="/settings/connections" className="mt-4 flex h-12 items-center justify-between rounded-xl bg-block-hi px-4 text-sm font-medium lg:bg-card">
+              아직 연결한 곳이 없어요. 연결하러 가기 <ChevronRight className="size-4" />
+            </Link>
+          ) : (
+            <ul className="mt-4 flex flex-col divide-y divide-line">
+              {linked.map((ch) => (
+                <li key={ch} className="flex items-center gap-3 py-3">
+                  <ChannelIcon channel={ch} size={28} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-medium">{CHANNELS[ch].label}</span>
+                    <span className="block text-label text-ink-2">{AUTO_NOTE[ch]}</span>
+                  </span>
+                  <Switch
+                    checked={t.autoReplies[ch].enabled}
+                    disabled={!canAuto}
+                    onChange={(v) => set({ autoReplies: { ...t.autoReplies, [ch]: { ...t.autoReplies[ch], enabled: v } } })}
+                    label={`${CHANNELS[ch].short} 자동 답글`}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          {reviewOn && (
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {t.autoReplies.naver.enabled && linked.includes('naver') && (
+                <Field label="네이버는 언제 달까요">
+                  <Select
+                    value={t.autoReply.at === 'now' ? 'now' : 'time'}
+                    onChange={(e) => set({ autoReply: { ...t.autoReply, at: e.target.value === 'now' ? 'now' : '21:00' } })}
+                  >
+                    <option value="now">리뷰가 오면 바로</option>
+                    <option value="time">하루 한 번 정한 시각에</option>
                   </Select>
                 </Field>
-              ) : (
+              )}
+              {t.autoReplies.naver.enabled && linked.includes('naver') && t.autoReply.at !== 'now' && (
                 <Field label="등록 시각">
                   <Input type="time" value={t.autoReply.at} onChange={(e) => set({ autoReply: { ...t.autoReply, at: e.target.value } })} />
                 </Field>
               )}
+              <Field label="별점이 있는 리뷰는">
+                <Select value={t.autoReply.minRating} onChange={(e) => set({ autoReply: { ...t.autoReply, minRating: Number(e.target.value) } })}>
+                  <option value={5}>5점만</option>
+                  <option value={4}>4점 이상</option>
+                </Select>
+              </Field>
             </div>
           )}
-        </Card>
-
-        <Card>
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
-                인스타 · 스레드 댓글 자동 답글 {!canAuto && <Badge>결제 후</Badge>}
-              </h2>
-              <p className="mt-1 text-label text-ink-2">
-                켜 두면 새 댓글에 고른 말투로 답글을 써서, 댓글이 달리고 50 ~ 60분 뒤에 달아요. 켠 뒤에 달린 댓글부터 적용돼요. 질문 댓글(직접 답해 주세요)과 앱에서 이미 답한 댓글은 건너뛰어요.
-              </p>
-            </div>
-            <Switch
-              checked={t.commentAutoReply?.enabled ?? false}
-              disabled={!canAuto}
-              onChange={(v) => set({ commentAutoReply: { enabled: v, since: t.commentAutoReply?.since ?? null } })}
-              label="댓글 자동 답글"
-            />
-          </div>
-        </Card>
-
-        <Card>
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
-                배달앱 리뷰 자동 답글 {!canAuto && <Badge>결제 후</Badge>}
-              </h2>
-              <p className="mt-1 text-label text-ink-2">
-                켜 두면 배민 리뷰 중 좋은 리뷰에 고른 말투로 답글을 달아요. 켠 뒤에 쓰인 리뷰부터 적용되고, 별점 기준은 위의 '좋은 리뷰 자동 답글'과 같아요. 꺼 두면 리뷰함에서 확인하고 직접 등록해요.
-              </p>
-            </div>
-            <Switch
-              checked={t.deliveryAutoReply?.enabled ?? false}
-              disabled={!canAuto}
-              onChange={(v) => set({ deliveryAutoReply: { enabled: v, since: t.deliveryAutoReply?.since ?? null } })}
-              label="배달앱 리뷰 자동 답글"
-            />
-          </div>
         </Card>
 
         <div className="sticky bottom-[calc(76px+var(--lite-safe-bottom,env(safe-area-inset-bottom,0px)))] z-20 -mx-4 bg-canvas px-4 py-3 lg:static lg:m-0 lg:p-0">

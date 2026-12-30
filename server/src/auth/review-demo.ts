@@ -44,7 +44,7 @@ export async function fillReviewDemo(prisma: PrismaService, storeId: string) {
   const tone = (st?.tone ?? {}) as Record<string, unknown>;
   await prisma.store.update({
     where: { id: storeId },
-    data: { name: '심사용 매장 (한식당)', tone: J({ ...tone, autoReply: { ...((tone.autoReply as object) ?? {}), enabled: false } }) },
+    data: { name: '심사용 매장 (한식당)', tone: J({ ...tone, autoReply: { ...((tone.autoReply as object) ?? {}), enabled: false }, autoReplies: undefined }) },
   });
 
   for (const [channel, account] of [

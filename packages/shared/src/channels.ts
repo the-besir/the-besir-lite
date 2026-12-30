@@ -50,10 +50,15 @@ export const hasDeliverySales = (ch: string) => (DELIVERY_SALES as string[]).inc
 /** 매출을 가져오는 채널 (배달앱 + POS). POS 도 LITE_PHASE 와 상관없이 연결할 수 있다 */
 /**
  * 맥미니 수집기가 리뷰를 가져오는 배달앱 (2026-12-27). 매출처럼 LITE_PHASE 와 상관없이 연결되면 리뷰도 가져온다.
- * 답글은 배민부터 (2026-12-30). 자동 답글은 매장 설정 deliveryAutoReply(기본 꺼짐)를 켠 뒤에 쓰인 리뷰에만
+ * 답글도 네 곳 모두 (2026-12-30). 자동 답글은 연결마다 매장 설정 autoReplies(배달앱은 기본 꺼짐)를 켠 뒤에 쓰인 리뷰에만
  */
 export const DELIVERY_REVIEWS: ChannelKey[] = ['bm', 'cpe', 'ygy', 'bdtg'];
 export const hasDeliveryReviews = (ch: string) => (DELIVERY_REVIEWS as string[]).includes(ch);
+
+/** 자동 답글을 켤 수 있는 연결 (답글을 실제로 달 수 있는 곳) */
+export type AutoReplyChannel = 'naver' | 'ig' | 'th' | 'bm' | 'cpe' | 'ygy' | 'bdtg';
+export const AUTO_REPLY_CHANNELS: AutoReplyChannel[] = ['naver', 'ig', 'th', 'bm', 'cpe', 'ygy', 'bdtg'];
+export const isAutoReplyChannel = (ch: string): ch is AutoReplyChannel => (AUTO_REPLY_CHANNELS as string[]).includes(ch);
 
 export const SALES_CHANNELS: ChannelKey[] = [...DELIVERY_SALES, 'pos'];
 export const hasSales = (ch: string) => (SALES_CHANNELS as string[]).includes(ch);

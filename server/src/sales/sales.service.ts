@@ -10,7 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { J } from '../prisma/json';
 import { buildInsights } from './insights';
 import { parseSales, type SaleRow } from './parse';
-import { addDays, afterChunk, initialState, liveRange, nextChunk, readState, recentRange } from './plan';
+import { addDays, afterChunk, initialState, liveDue, liveRange, nextChunk, readState, recentRange, SLOW_CHANNELS } from './plan';
 
 /** 배달앱은 delivery.<채널>.sales, POS 는 pos.sales (POS 종류는 연결의 posVendor 로 수집기가 고른다) */
 const salesKind = (ch: string) => (ch === 'pos' ? 'pos.sales' : `delivery.${ch}.sales`);
@@ -22,8 +22,11 @@ type Mode = keyof typeof PRIORITY;
 
 /**
  * 배달앱 · POS 매출 (배민 · 요기요 · 배달특급 · 쿠팡이츠 · POS): 맥미니가 사장님 사이트에서 읽어 온 주문을 저장하고 일별로 다시 계산한다.
- * 연결하면 3년치를 거꾸로 채우고, 그 뒤로는 10분마다 어제 ~ 오늘을 다시 읽는다.
+ * 연결하면 3년치를 거꾸로 채우고, 그 뒤로는 10분마다(쿠팡이츠는 1시간마다) 어제 ~ 오늘을 다시 읽는다.
  */
+/** [지금 가져오기]를 다시 누를 수 있는 간격 (매장마다) */
+export const REFRESH_COOLDOWN_MS = 5 * 60_000;
+
 @Injectable()
 export class SalesService {
   private readonly logger = new Logger(SalesService.name);
@@ -44,7 +47,8 @@ export class SalesService {
         priority: PRIORITY[mode],
         // 맥미니가 밀려도 같은 연결 · 같은 종류(채우기는 같은 구간)는 하나만 쌓인다
         dedupeKey: mode === 'back' ? `sales-back:${c.id}:${range.to}` : `sales-${mode}:${c.id}`,
-        maxAttempts: 3,
+        // 막히기 쉬운 채널(쿠팡이츠)은 실패하면 다음 주기까지 기다린다 (1 · 4분 뒤 다시 부르면 차단이 길어진다)
+        maxAttempts: SLOW_CHANNELS.has(c.channel) ? 1 : 3,
       },
     );
   }
@@ -69,10 +73,12 @@ export class SalesService {
     const today = kstDate(now);
     let back = 0;
     for (const c of L) {
-      await this.enqueue(c, 'live', liveRange(today));
+      const due = liveDue(c.channel, now);
+      if (due) await this.enqueue(c, 'live', liveRange(today));
       const st = readState(c.salesState, today);
       if (!c.salesState) await this.prisma.connection.update({ where: { id: c.id }, data: { salesState: J(st) } });
-      const next = nextChunk(st, c.channel);
+      // 막히기 쉬운 채널은 채우기도 실시간 차례에만 한 구간씩
+      const next = SLOW_CHANNELS.has(c.channel) && !due ? null : nextChunk(st, c.channel);
       if (next) {
         await this.enqueue(c, 'back', next);
         back++;
@@ -109,8 +115,8 @@ export class SalesService {
       where: { id: c.id },
       data: { salesState: J(st), lastSyncAt: now, error: null },
     });
-    // 채우기는 끝나자마자 다음 구간 (10분을 기다리지 않는다)
-    if (p.mode === 'back') {
+    // 채우기는 끝나자마자 다음 구간 (10분을 기다리지 않는다). 막히기 쉬운 채널은 다음 주기에 (schedule)
+    if (p.mode === 'back' && !SLOW_CHANNELS.has(c.channel)) {
       const next = nextChunk(st, c.channel);
       if (next) await this.enqueue(c, 'back', next);
     }
@@ -184,6 +190,26 @@ export class SalesService {
   }
 
   // ───────── 화면
+
+  private readonly refreshedAt = new Map<string, number>();
+
+  /**
+   * [지금 가져오기]: 매장의 포스 · 배달앱 매출(어제 ~ 오늘)을 주기와 상관없이 바로 읽게 쌓는다.
+   * 맥미니에 이미 쌓여 있으면 하나로 합쳐지고, 같은 매장은 5분에 한 번만 (쿠팡이츠처럼 자주 부르면 막는 곳이 있어서)
+   */
+  async refresh(u: AuthUser, storeId: string, now = Date.now()) {
+    await this.access.store(u, storeId);
+    const at = this.refreshedAt.get(storeId) ?? 0;
+    const wait = at + REFRESH_COOLDOWN_MS - now;
+    if (wait > 0) return { queued: 0, waitSec: Math.ceil(wait / 1000) };
+    const L = await this.prisma.connection.findMany({
+      where: { storeId, status: 'connected', channel: { in: SALES_CHANNELS }, store: { deletedAt: null } },
+    });
+    const today = kstDate(new Date(now));
+    for (const c of L) await this.enqueue(c, 'live', liveRange(today));
+    if (L.length) this.refreshedAt.set(storeId, now);
+    return { queued: L.length, waitSec: 0 };
+  }
 
   /** 기간 매출: 날짜 × 채널 + 채널별 합계 (배달 · 포스 나눠 보기의 바탕). 최대 1년 */
   async range(u: AuthUser, storeId: string, from?: string, to?: string) {

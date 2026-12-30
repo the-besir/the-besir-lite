@@ -1,5 +1,5 @@
 import { parseSales } from './parse';
-import { afterChunk, initialState, nextChunk, readState } from './plan';
+import { afterChunk, initialState, liveDue, nextChunk, readState } from './plan';
 
 describe('배달앱 매출 읽기', () => {
   it('주문: 한국 날짜로 묶고, 못 읽은 금액은 null, 주문번호 겹치면 하나', () => {
@@ -100,5 +100,20 @@ describe('로그인 멈춤 감시', () => {
     expect(loginStuckReason({ state: 'failed', createdAt: t0, startedAt: t0, error: '리스 만료' }, t0, at(1))).toMatch(
       /리스 만료/,
     );
+  });
+});
+
+describe('실시간 매출 주기', () => {
+  const at = (kst: string) => new Date(`2026-12-30T${kst}:00+09:00`);
+  it('배민 · 요기요 등은 10분마다, 쿠팡이츠는 정시에만 (1시간에 한 번)', () => {
+    expect(liveDue('bm', at('10:10'))).toBe(true);
+    expect(liveDue('cpe', at('10:00'))).toBe(true);
+    expect(liveDue('cpe', at('10:03'))).toBe(true);
+    for (const t of ['10:10', '10:20', '10:30', '10:40', '10:50']) expect(liveDue('cpe', at(t))).toBe(false);
+    expect(liveDue('cpe', at('11:00'))).toBe(true);
+    // 하루 24번
+    let n = 0;
+    for (let m = 0; m < 1440; m += 10) if (liveDue('cpe', new Date(Date.parse('2026-12-30T00:00:00+09:00') + m * 60_000))) n++;
+    expect(n).toBe(24);
   });
 });

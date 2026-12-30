@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { CurrentUser } from '../auth/auth.decorators';
 import type { AuthUser } from '../auth/auth.types';
 import { SalesService } from './sales.service';
@@ -12,6 +12,12 @@ export class SalesController {
   @Get('stores/:id/sales')
   range(@CurrentUser() u: AuthUser, @Param('id') id: string, @Query('from') from?: string, @Query('to') to?: string) {
     return this.svc.range(u, id, from, to);
+  }
+
+  /** [지금 가져오기]: 어제 ~ 오늘 매출을 바로 읽게 (매장마다 5분에 한 번) */
+  @Post('stores/:id/sales/refresh')
+  refresh(@CurrentUser() u: AuthUser, @Param('id') id: string) {
+    return this.svc.refresh(u, id);
   }
 
   /** 대시보드 매출 · 인사이트 */

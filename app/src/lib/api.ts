@@ -68,6 +68,8 @@ export interface Api {
   home(storeId: string): Promise<HomeSummary>;
   salesInsights(storeId: string): Promise<SalesInsights>;
   analytics(storeId: string, days: number): Promise<Analytics>;
+  /** [지금 가져오기]: 어제 ~ 오늘 매출을 바로 읽게 (매장마다 5분에 한 번, waitSec 이 있으면 그만큼 뒤에) */
+  salesRefresh(storeId: string): Promise<{ queued: number; waitSec: number }>;
   /** 배달앱 매출. from · to 는 YYYY-MM-DD */
   sales(storeId: string, from: string, to: string): Promise<SalesRange>;
   salesOrders(storeId: string, date: string): Promise<{ orders: SalesOrder[] }>;
@@ -158,6 +160,7 @@ const serverApi: Api = {
   home: (id) => call('GET', `/stores/${id}/home`),
   salesInsights: (id) => call('GET', `/stores/${id}/sales/insights`),
   analytics: (id, days) => call('GET', `/stores/${id}/analytics${qs({ days })}`),
+  salesRefresh: (id) => call('POST', `/stores/${id}/sales/refresh`),
   sales: (id, from, to) => call('GET', `/stores/${id}/sales${qs({ from, to })}`),
   salesOrders: (id, date) => call('GET', `/stores/${id}/sales/orders${qs({ date })}`),
   inbox: (id, q) => call('GET', `/stores/${id}/inbox${qs({ ...q })}`),

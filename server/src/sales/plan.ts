@@ -1,6 +1,6 @@
 /**
  * 배달앱 매출 수집 계획 (순수 함수).
- * - 실시간: 10분마다 어제 ~ 오늘 (늦게 바뀌는 주문 상태 · 다음 날 나오는 배민 정산까지)
+ * - 실시간: 10분마다 어제 ~ 오늘 (늦게 바뀌는 주문 상태 · 다음 날 나오는 배민 정산까지). 쿠팡이츠는 1시간마다 (LIVE_EVERY_MIN)
  * - 최근 다시 읽기: 매일 새벽 8일 전 ~ 2일 전 (정산 · 부분 취소 반영)
  * - 채우기: 연결하면 3년 전까지 거꾸로(최근 것 먼저) 채널마다 정한 크기로 끊어 하나씩. 끝나면 다음 구간을 바로 쌓는다
  */
@@ -58,3 +58,21 @@ export function afterChunk(s: SalesState, done: { from: string }, beforeLimit: b
 
 export const liveRange = (today: string) => ({ from: addDays(today, -1), to: today });
 export const recentRange = (today: string) => ({ from: addDays(today, -8), to: addDays(today, -2) });
+
+/**
+ * 채널마다 실시간 매출 주기(분, 10의 배수). 없으면 10분.
+ * 쿠팡이츠는 자주 부르면 주문 조회를 막아서(2026-12-27 ~ 403 Access Denied, 3년 채우기를 몇 시간에 몰아 부른 뒤) 1시간마다.
+ * 사장님이 매출 화면에서 [지금 가져오기]를 누르면 주기와 상관없이 바로 읽는다
+ */
+export const LIVE_EVERY_MIN: Record<string, number> = { cpe: 60 };
+
+/** 이번 10분 칸에 실시간 매출을 읽을 차례인지 (KST 자정부터 센 10분 칸) */
+export function liveDue(channel: string, now: Date): boolean {
+  const every = LIVE_EVERY_MIN[channel] ?? 10;
+  if (every <= 10) return true;
+  const slot = Math.floor(((now.getTime() + 9 * 3_600_000) % 86_400_000) / 600_000);
+  return slot % Math.round(every / 10) === 0;
+}
+
+/** 막히기 쉬운 채널: 실패해도 바로 다시 시도하지 않고(다음 주기에), 3년 채우기도 주기마다 한 구간씩 */
+export const SLOW_CHANNELS = new Set(['cpe']);

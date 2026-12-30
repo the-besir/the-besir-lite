@@ -1,7 +1,7 @@
 'use client';
 
 import { ago, man, num } from '@lite/shared';
-import { Button, Card, CardHeader, Coins, Empty, Segmented, Skeleton } from '@lite/ui';
+import { Button, Card, CardHeader, Coins, Empty, RotateCw, Segmented, Skeleton, useToast } from '@lite/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { MoreLink } from '@/components/more-link';
@@ -45,9 +45,47 @@ export default function SalesPage() {
     setDay(v === thisMonth ? today : `${v}-${lastDay(v)}`);
   }
 
+  // [지금 가져오기]: 맥미니가 사장님 사이트에서 어제 ~ 오늘 매출을 바로 다시 읽는다 (보통 1 ~ 2분 뒤 화면에)
+  const toast = useToast();
+  const [pulling, setPulling] = useState(false);
+  async function pull() {
+    if (!storeId || pulling) return;
+    setPulling(true);
+    try {
+      const r = await api.salesRefresh(storeId);
+      if (r.waitSec > 0) toast(`방금 가져왔어요. ${Math.ceil(r.waitSec / 60)}분 뒤에 다시 누를 수 있어요`);
+      else if (!r.queued) toast('매출을 가져올 연결이 없어요');
+      else {
+        toast('매출을 가져오고 있어요. 1 ~ 2분 뒤에 반영돼요', { tone: 'ok' });
+        // 맥미니가 끝낼 즈음 다시 읽는다 (그 뒤로는 1분마다 저절로)
+        setTimeout(() => {
+          void month.reload();
+          void picked.reload();
+          void orders.reload();
+        }, 45_000);
+      }
+    } catch (e) {
+      toast((e as Error).message || '가져오지 못했어요. 잠시 뒤 다시 눌러 주세요');
+    } finally {
+      setPulling(false);
+    }
+  }
+
   const last = m?.sync.map((s) => s.lastAt).filter((x) => x !== null).sort().at(-1);
   const head = (
-    <PageHeader title="매출" sub={m && !m.channels.length ? '포스나 배달앱을 연결하면 매출이 모여요' : last ? `${m!.sync.some((s) => s.channel === 'pos') ? '홀 포스 · ' : ''}배달앱 ${m!.sync.filter((s) => s.channel !== 'pos').length}곳 · ${ago(last)}에 새로 가져왔어요` : ' '} action={ym && (!m || m.channels.length > 0) ? <MonthStepper ym={ym} max={thisMonth} onChange={move} /> : undefined} />
+    <PageHeader title="매출" sub={m && !m.channels.length ? '포스나 배달앱을 연결하면 매출이 모여요' : last ? `${m!.sync.some((s) => s.channel === 'pos') ? '홀 포스 · ' : ''}배달앱 ${m!.sync.filter((s) => s.channel !== 'pos').length}곳 · ${ago(last)}에 새로 가져왔어요` : ' '} action={
+        ym && (!m || m.channels.length > 0) ? (
+          <div className="flex items-center gap-2">
+            {m && (
+              <Button variant="secondary" loading={pulling} onClick={() => void pull()} aria-label="지금 가져오기">
+                {!pulling && <RotateCw className="size-5" />}
+                지금 가져오기
+              </Button>
+            )}
+            <MonthStepper ym={ym} max={thisMonth} onChange={move} />
+          </div>
+        ) : undefined
+      } />
   );
 
   if (m && !m.channels.length)

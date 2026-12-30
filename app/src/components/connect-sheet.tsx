@@ -9,7 +9,7 @@ import { Button, ChannelIcon, Field, Input, Sheet, cn, useToast, Check, Loader, 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { invalidate } from '@/lib/query';
-import { OTHER, PosFields, emptyPos, posReady, type PosValue } from './pos-fields';
+import { PosFields, emptyPos, posReady, type PosValue } from './pos-fields';
 
 /**
  * start 를 주면 api.connect 대신 그걸 부른다 (처음 연결: 매장 없이 네이버 계정으로 매장 만들기).
@@ -52,7 +52,7 @@ export function ConnectSheet({
     setUsername('');
     setPassword('');
     setAnswer('');
-    setPos({ ...emptyPos(), vendor: existing?.pos?.vendor ?? '', siteUrl: existing?.pos?.siteUrl ?? '' });
+    setPos({ ...emptyPos(), siteUrl: existing?.pos?.siteUrl ?? '' });
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 맥미니 진행 상황을 2초마다. 실패하면 이유를 바로 띄우고 멈춘다
@@ -87,7 +87,6 @@ export function ConnectSheet({
               username,
               password,
               siteUrl: pos.siteUrl.trim(),
-              ...(pos.vendor && pos.vendor !== OTHER ? { vendor: pos.vendor } : { vendorName: pos.vendorName.trim() }),
             })
           : await api.connect(storeId, channel, { username, password });
       if (c.status === 'pending') invalidate(`conns:${c.storeId}`);
@@ -262,7 +261,7 @@ export function ConnectSheet({
               <div className="flex size-12 items-center justify-center rounded-full bg-muted text-ink-2">
                 <Wand className="size-5" />
               </div>
-              <p className="mt-4 text-xl font-semibold">{conn.pos?.vendorName ?? 'POS'} 연동을 준비하고 있어요</p>
+              <p className="mt-4 text-xl font-semibold">POS 연동을 준비하고 있어요</p>
               <p className="mt-2 max-w-xs text-sm text-ink-2">
                 더비서에서 처음 연결하는 POS 예요. 넣어 주신 사이트에 맞춰 매출 가져오기를 준비하고 있어요. 준비가 끝나면 자동으로 로그인해서 매출을 가져오고 알림으로 알려 드릴게요. 이 화면은 닫아도 돼요.
               </p>

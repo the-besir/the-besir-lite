@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, type OnApplicationBootstrap } from '@nestjs/common';
 import { CHANNELS, hasDeliveryReviews, SALES_CHANNELS, type ChannelKey } from '@lite/shared';
 import { Prisma, type Job, type Worker } from '@prisma/client';
 import { AiPlanner } from '../ai/ai-planner.service';
@@ -31,7 +31,7 @@ type P = Record<string, any>;
 
 /** 맥미니 수집기 규격 v2 (docs/API.md 마지막 장, the-besir-collector CONTRACT) */
 @Injectable()
-export class CollectorService {
+export class CollectorService implements OnApplicationBootstrap {
   private readonly logger = new Logger(CollectorService.name);
 
   constructor(
@@ -44,6 +44,35 @@ export class CollectorService {
     private readonly sales: SalesService,
     private readonly pos: PosService,
   ) {}
+
+  onApplicationBootstrap() {
+    if (process.env.JOB_WORKER === 'off' || process.env.ROUTINES === 'off') return;
+    void this.healReviewLogouts().catch((e: Error) => this.logger.warn(`리뷰 로그인 되살리기 오류: ${e.message}`));
+  }
+
+  /**
+   * 한 번만: 2026-12-30 배달앱 리뷰 작업에 계정을 안 붙여 보내서(요기요 · 배달특급은 매번 다시 로그인) '로그인이 풀렸어요'로 끊긴 연결을
+   * 저장된 계정으로 다시 로그인시킨다. 리뷰 작업 때문에 끊긴 것만 (사장님이 직접 끊거나 비번이 틀린 것은 건드리지 않는다)
+   */
+  async healReviewLogouts() {
+    const since = new Date('2026-12-30T05:00:00Z');
+    const L = await this.prisma.connection.findMany({
+      where: { status: 'needs_login', updatedAt: { gte: since }, usernameEnc: { not: null }, passwordEnc: { not: null } },
+      take: 500,
+    });
+    let n = 0;
+    for (const c of L) {
+      const last = await this.prisma.job.findFirst({ where: { connectionId: c.id, state: 'failed' }, orderBy: { finishedAt: 'desc' } });
+      if (!last || !/^delivery\.\w+\.(reviews|review-reply)$/.test(last.kind) || !last.finishedAt || last.finishedAt < since) continue;
+      const kind = kindFor(c.channel as ChannelKey, 'login');
+      if (!kind) continue;
+      await this.prisma.connection.update({ where: { id: c.id }, data: { status: 'connecting', error: null, challenge: Prisma.DbNull } });
+      await this.jobs.enqueue(kind, {}, { connectionId: c.id, storeId: c.storeId, priority: 1, maxAttempts: 1, dedupeKey: `login:${c.id}` });
+      n++;
+    }
+    if (n) this.logger.log(`리뷰 작업 때문에 끊긴 배달앱 연결 ${n}곳 다시 로그인`);
+    return { healed: n };
+  }
 
   async heartbeat(w: Worker, d: {
     kind?: string;
@@ -119,8 +148,9 @@ export class CollectorService {
       p.vendor = c.posVendor;
       p.site = c.siteUrl;
     }
-    // 배달앱 매출: 로그인이 풀렸으면(요기요 · 배달특급은 세션 쿠키) 맥미니가 다시 로그인할 수 있게 계정을 붙인다
-    if (isLoginKind(j.kind) || isSalesKind(j.kind)) {
+    // 배달앱 매출 · 리뷰 · 답글: 로그인이 풀렸으면(요기요 · 배달특급은 세션 쿠키) 맥미니가 다시 로그인할 수 있게 계정을 붙인다
+    // (리뷰에 안 붙이면 맥미니가 로그인을 못 해 '로그인이 풀렸어요'로 연결이 끊긴다, 2026-12-30)
+    if (isLoginKind(j.kind) || isSalesKind(j.kind) || /^delivery\.\w+\.(reviews|review-reply)$/.test(j.kind)) {
       p.username = decryptField(c.usernameEnc);
       p.password = decryptField(c.passwordEnc);
       if (!p.username || !p.password) return null;

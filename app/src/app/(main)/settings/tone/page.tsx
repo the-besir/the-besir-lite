@@ -193,6 +193,25 @@ export default function TonePage() {
           </div>
         </Card>
 
+        <Card>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+                배달앱 리뷰 자동 답글 {!canAuto && <Badge>결제 후</Badge>}
+              </h2>
+              <p className="mt-1 text-label text-ink-2">
+                켜 두면 배민 리뷰 중 좋은 리뷰에 고른 말투로 답글을 달아요. 켠 뒤에 쓰인 리뷰부터 적용되고, 별점 기준은 위의 '좋은 리뷰 자동 답글'과 같아요. 꺼 두면 리뷰함에서 확인하고 직접 등록해요.
+              </p>
+            </div>
+            <Switch
+              checked={t.deliveryAutoReply?.enabled ?? false}
+              disabled={!canAuto}
+              onChange={(v) => set({ deliveryAutoReply: { enabled: v, since: t.deliveryAutoReply?.since ?? null } })}
+              label="배달앱 리뷰 자동 답글"
+            />
+          </div>
+        </Card>
+
         <div className="sticky bottom-[calc(76px+var(--lite-safe-bottom,env(safe-area-inset-bottom,0px)))] z-20 -mx-4 bg-canvas px-4 py-3 lg:static lg:m-0 lg:p-0">
           <Button block size="lg" onClick={save} loading={saving}>
             저장

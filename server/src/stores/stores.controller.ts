@@ -48,6 +48,7 @@ class ToneDto {
   @IsOptional() @IsArray() @ArrayMaxSize(5) @IsString({ each: true }) @MaxLength(60, { each: true }) postTags?: string[];
   @IsOptional() @IsObject() @ValidateNested() @Type(() => AutoReplyDto) autoReply?: AutoReplyDto;
   @IsOptional() @IsObject() @ValidateNested() @Type(() => CommentAutoReplyDto) commentAutoReply?: CommentAutoReplyDto;
+  @IsOptional() @IsObject() @ValidateNested() @Type(() => CommentAutoReplyDto) deliveryAutoReply?: CommentAutoReplyDto;
 }
 
 class UpdateStoreDto {

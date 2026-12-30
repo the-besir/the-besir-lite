@@ -4,7 +4,7 @@ import { Prisma, type Connection, type Job } from '@prisma/client';
 import { CHANNELS, channelsUpTo, DELIVERY_REVIEWS, hasDeliveryReviews, type ChannelKey } from '@lite/shared';
 import { lastWeek } from '../ai/ai-handlers';
 import { AiQueue } from '../ai/ai-queue.service';
-import { allowsAutoReply, allowsChannel, autoReplyDue, autoReplyEligible, effectivePlan } from '../billing/limits';
+import { allowsAutoReply, allowsChannel, autoReplyDue, autoReplyEligible, deliveryAutoReplyEligible, effectivePlan } from '../billing/limits';
 import { BillingService } from '../billing/billing.service';
 import { litePhase } from '../common/env';
 import { kstHm } from '../common/kst';
@@ -262,7 +262,10 @@ export class LiteRoutines implements OnModuleInit {
     let queued = 0;
     for (const s of stores) {
       const tone = toneOf(s.tone);
-      if (!tone.autoReply.enabled || !autoReplyDue(tone.autoReply.at, hm, 10)) continue;
+      // 네이버 등: '좋은 리뷰 자동 답글' + 정한 시각. 배달앱: '배달앱 리뷰 자동 답글'(기본 꺼짐)을 켰을 때만, 10분마다
+      const main = tone.autoReply.enabled && autoReplyDue(tone.autoReply.at, hm, 10);
+      const delivery = tone.deliveryAutoReply?.enabled === true;
+      if (!main && !delivery) continue;
       if (!allowsAutoReply(effectivePlan(s.owner.subscription))) continue;
       const items = await this.prisma.inboxItem.findMany({
         // 인스타 · 스레드 댓글은 '댓글 자동 답글'(commentAutoReply, 기본 꺼짐)이 맡는다
@@ -271,11 +274,14 @@ export class LiteRoutines implements OnModuleInit {
           kind: 'review',
           replyStatus: 'ready',
           aiSentiment: 'pos',
+          ...(main && delivery ? {} : { channel: delivery ? { in: DELIVERY_REVIEWS } : { notIn: DELIVERY_REVIEWS } }),
           writtenAt: { gte: new Date(now.getTime() - 30 * DAY) },
         },
         take: 50,
       });
-      for (const it of items.filter((x) => autoReplyEligible(x, tone))) {
+      const ok = (x: (typeof items)[number]) =>
+        hasDeliveryReviews(x.channel) ? delivery && deliveryAutoReplyEligible(x, tone) : main && autoReplyEligible(x, tone);
+      for (const it of items.filter(ok)) {
         try {
           await this.inbox.queueReply(it, it.drafts[0], true);
           queued++;

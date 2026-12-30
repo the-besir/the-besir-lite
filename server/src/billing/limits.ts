@@ -119,6 +119,16 @@ export function autoReplyEligible(
   return item.rating >= (tone.autoReply.minRating ?? 4);
 }
 
+/** 배달앱 리뷰 자동 답글 대상: 배달앱 자동 답글을 켠 뒤에 쓰인 리뷰 + 좋은 리뷰 기준(긍정 · 별점)은 네이버와 같다 */
+export function deliveryAutoReplyEligible(
+  item: { aiSentiment: string | null; rating: number | null; kind: string; replyStatus: string; drafts: string[]; writtenAt: Date },
+  tone: Pick<ToneSettings, 'autoReply' | 'deliveryAutoReply'>,
+): boolean {
+  const d = tone.deliveryAutoReply;
+  if (!d?.enabled || !d.since || item.writtenAt.getTime() < Date.parse(d.since)) return false;
+  return autoReplyEligible(item, { autoReply: { ...tone.autoReply, enabled: true } });
+}
+
 /** 자동 답글 시각이 됐는지: 설정 'HH:mm' 이 이번 루틴 칸(slotMin 분) 안 */
 export function autoReplyDue(at: string, nowHm: string, slotMin = 10): boolean {
   // 'now': 시각을 정하지 않고 루틴마다(10분) 바로

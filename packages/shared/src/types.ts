@@ -87,6 +87,8 @@ export interface ToneSettings {
   autoReply: { enabled: boolean; minRating: number; at: string /** HH:mm 또는 now(바로) */ };
   /** 인스타 · 스레드 댓글 자동 답글: 댓글이 달린 뒤 50 ~ 60분에 단다. 기본 꺼짐, since 는 켠 시각(서버가 정한다) */
   commentAutoReply: { enabled: boolean; since: string | null };
+  /** 배달앱(배민 등) 리뷰 자동 답글: 기본 꺼짐, 켠 뒤에 쓰인 좋은 리뷰에만. since 는 켠 시각(서버가 정한다) */
+  deliveryAutoReply?: { enabled: boolean; since: string | null };
   /** 게시글 해시태그 (# 없이, 5개까지). 게시글 만들기에서 넣고 빼면 바로 저장되고 새 게시글에 그대로 들어간다 */
   postTags?: string[];
 }

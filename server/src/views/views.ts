@@ -26,6 +26,7 @@ export const DEFAULT_TONE: ToneSettings = {
   templateId: null,
   autoReply: { enabled: true, minRating: 4, at: 'now' },
   commentAutoReply: { enabled: false, since: null },
+  deliveryAutoReply: { enabled: false, since: null },
 };
 
 const STYLES = ['friendly', 'polite', 'cheerful', 'calm'] as const;
@@ -35,6 +36,7 @@ export function toneOf(v: unknown): ToneSettings {
   const o = (v ?? {}) as Partial<ToneSettings>;
   const ar = (o.autoReply ?? {}) as Partial<ToneSettings['autoReply']>;
   const car = (o.commentAutoReply ?? {}) as Partial<ToneSettings['commentAutoReply']>;
+  const dar = (o.deliveryAutoReply ?? {}) as Partial<NonNullable<ToneSettings['deliveryAutoReply']>>;
   const strs = (x: unknown, n: number) =>
     (Array.isArray(x) ? x : []).map((s) => String(s).trim()).filter(Boolean).slice(0, n);
   return {
@@ -55,6 +57,11 @@ export function toneOf(v: unknown): ToneSettings {
     commentAutoReply: {
       enabled: car.enabled === true,
       since: typeof car.since === 'string' && Number.isFinite(Date.parse(car.since)) ? car.since : null,
+    },
+    // 배달앱 리뷰 자동 답글은 기본 꺼짐 (사장님 가게 화면에 쓰는 일이라 사장님이 켜야 동작)
+    deliveryAutoReply: {
+      enabled: dar.enabled === true,
+      since: typeof dar.since === 'string' && Number.isFinite(Date.parse(dar.since)) ? dar.since : null,
     },
   };
 }

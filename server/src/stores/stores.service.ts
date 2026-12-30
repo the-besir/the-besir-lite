@@ -62,9 +62,10 @@ export class StoresService {
       industry?: string;
       address?: string;
       placeId?: string | null;
-      tone?: Partial<Omit<ToneSettings, 'autoReply' | 'commentAutoReply'>> & {
+      tone?: Partial<Omit<ToneSettings, 'autoReply' | 'commentAutoReply' | 'deliveryAutoReply'>> & {
         autoReply?: Partial<ToneSettings['autoReply']>;
         commentAutoReply?: { enabled?: boolean };
+        deliveryAutoReply?: { enabled?: boolean };
       };
     },
   ) {
@@ -74,12 +75,16 @@ export class StoresService {
     // 댓글 자동 답글: 새로 켜면 그 시각부터 달린 댓글에만 (since 는 서버가 정한다)
     const car = cur.commentAutoReply;
     const carOn = d.tone?.commentAutoReply?.enabled ?? car.enabled;
+    // 배달앱 리뷰 자동 답글도 같은 방식: 켠 시각 뒤에 쓰인 리뷰에만
+    const dar = cur.deliveryAutoReply ?? { enabled: false, since: null };
+    const darOn = d.tone?.deliveryAutoReply?.enabled ?? dar.enabled;
     const tone = d.tone
       ? toneOf({
           ...cur,
           ...d.tone,
           autoReply: { ...cur.autoReply, ...(d.tone.autoReply ?? {}) },
           commentAutoReply: { enabled: carOn, since: carOn && !car.enabled ? new Date().toISOString() : car.since },
+          deliveryAutoReply: { enabled: darOn, since: darOn && !dar.enabled ? new Date().toISOString() : dar.since },
         })
       : undefined;
     const placeId =

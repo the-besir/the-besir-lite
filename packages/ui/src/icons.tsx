@@ -10,6 +10,7 @@ import {
   IconBookmark,
   IconBuildingStore,
   IconCoins,
+  IconGripVertical,
   IconBulb,
   IconCalendarClock,
   IconCalendarStats,
@@ -117,6 +118,7 @@ export const Heart = line(IconHeart);
 export const HomeIcon = line(IconHome);
 export const InboxIcon = line(IconInbox);
 export const LinkIcon = line(IconLink);
+export const Grip = line(IconGripVertical);
 export const Loader = line(IconLoader2);
 export const Lock = line(IconLock);
 export const LogOut = line(IconLogout);

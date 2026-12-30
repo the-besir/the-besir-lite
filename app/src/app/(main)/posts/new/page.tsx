@@ -1,7 +1,7 @@
 'use client';
 
 import { MAX_HASHTAGS, POST_CHANNEL_LABEL, hashtagCount, type AiJobState, type CaptionDraft, type PostChannel, type PostMediaInput, type PostTemplate } from '@lite/shared';
-import { ChevronRight, Refresh, Pick, Field, Segmented, Avatar, Button, Card, Chip, Input, Textarea, canvasBlob, cn, loadImage, renderTemplate, useToast, Ban, Bookmark, Check, Heart, ImagePlus, Loader, MessageCircle, Send, Sparkles, X } from '@lite/ui';
+import { ChevronRight, Refresh, Pick, Field, Segmented, Avatar, Button, Card, Chip, Input, Textarea, canvasBlob, cn, loadImage, renderTemplate, useToast, Ban, Bookmark, Check, Grip, Heart, ImagePlus, Loader, MessageCircle, Send, Sparkles, X } from '@lite/ui';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/shell';
 import { TemplatePreview, type LocalMedia } from '@/components/template-preview';
 import { api, waitJob } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
+import { useChipSort } from '@/lib/use-chip-sort';
 import { invalidate, useQuery } from '@/lib/query';
 
 export default function NewPostPage() {
@@ -44,6 +45,37 @@ function Step({ n, title, children, done }: { n: number; title: string; children
       </h2>
       {children}
     </Card>
+  );
+}
+
+/** 넣은 해시태그: 끌어서(또는 ← · →) 순서를 바꾸고 ×로 빼기 */
+function TagList({ tags, setTags }: { tags: string[]; setTags: (v: string[]) => void }) {
+  const { bind, dragging } = useChipSort(tags, setTags);
+  return (
+    <ul aria-label="넣은 해시태그" className="mt-3 flex flex-wrap gap-2">
+      {tags.map((t, i) => (
+        <li
+          key={t}
+          tabIndex={0}
+          aria-label={`#${t}, ${i + 1}번째. 끌거나 좌우 화살표로 옮겨요`}
+          {...bind(i)}
+          className={cn(
+            'inline-flex h-9 cursor-grab touch-none items-center gap-1 rounded-full pr-1 pl-2 text-label text-ink select-none transition-[box-shadow,transform] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+            dragging === i ? 'cursor-grabbing bg-canvas shadow-lg ring-1 ring-line motion-safe:scale-105' : 'bg-muted',
+          )}
+        >
+          <Grip className="size-4 text-ink-3" />#{t}
+          <button
+            data-chip-x
+            onClick={() => setTags(tags.filter((x) => x !== t))}
+            aria-label={`#${t} 빼기`}
+            className="relative flex size-7 items-center justify-center rounded-full text-ink-2 after:absolute after:-inset-1 hover:bg-hover hover:text-ink"
+          >
+            <X className="size-4" />
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -391,30 +423,28 @@ function Composer() {
                 <p className="mt-4 mb-2 text-label font-medium text-ink-2">
                   해시태그 {tags.length}/{MAX_HASHTAGS}
                 </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  {tags.map((t) => (
-                    <button key={t} onClick={() => setTags((v) => v.filter((x) => x !== t))} aria-label={`${t} 빼기`} className="relative inline-flex h-8 items-center gap-1 rounded-full bg-muted pr-2 pl-3 after:absolute after:-inset-y-1.5 after:inset-x-0 text-label text-ink hover:bg-hover">
-                      #{t} <X className="size-4 text-ink-2" />
-                    </button>
-                  ))}
-                  {tags.length < MAX_HASHTAGS && (
-                    <input
-                      value={tagIn}
-                      onChange={(e) => setTagIn(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.nativeEvent.isComposing) return;
-                        if (e.key === 'Enter' || e.key === ' ' || e.key === ',') {
-                          e.preventDefault();
-                          addTag();
-                        } else if (e.key === 'Backspace' && !tagIn && tags.length) setTags(tags.slice(0, -1));
-                      }}
-                      onBlur={addTag}
-                      placeholder={tags.length ? '+ 해시태그' : '해시태그를 적고 엔터'}
-                      aria-label="해시태그 넣기"
-                      className="h-8 min-w-32 flex-1 rounded-full bg-transparent px-3 text-label text-ink outline-none ring-1 ring-line placeholder:text-ink-3 focus:ring-ink-2"
-                    />
-                  )}
+                <div className="flex gap-2">
+                  <Input
+                    value={tagIn}
+                    disabled={tags.length >= MAX_HASHTAGS}
+                    onChange={(e) => setTagIn(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.nativeEvent.isComposing) return;
+                      if (e.key === 'Enter' || e.key === ',') {
+                        e.preventDefault();
+                        addTag();
+                      }
+                    }}
+                    placeholder={tags.length >= MAX_HASHTAGS ? `${MAX_HASHTAGS}개를 다 넣었어요` : '해시태그를 적고 넣기'}
+                    aria-label="해시태그 넣기"
+                    className="min-w-0 flex-1"
+                  />
+                  <Button variant="secondary" onClick={addTag} disabled={tags.length >= MAX_HASHTAGS || !tagIn.trim()}>
+                    넣기
+                  </Button>
                 </div>
+                {tags.length > 0 && <TagList tags={tags} setTags={setTags} />}
+                {tags.length > 1 && <p className="mt-2 text-xs text-ink-2">끌어서 순서를 바꿀 수 있어요</p>}
                 {tags.length >= MAX_HASHTAGS && <p className="mt-2 text-xs text-ink-2">인스타는 해시태그를 {MAX_HASHTAGS}개까지만 받아요</p>}
                 {hashtagCount(caption) > 0 && tags.length + hashtagCount(caption) > MAX_HASHTAGS && (
                   <p className="mt-2 text-xs text-bad">글 속 해시태그까지 {tags.length + hashtagCount(caption)}개예요. 인스타는 {MAX_HASHTAGS}개까지라 글 속 해시태그를 빼 주세요</p>

@@ -1,6 +1,6 @@
 'use client';
 
-import { POST_CHANNEL_LABEL, type AiJobState, type CaptionDraft, type PostChannel, type PostMediaInput, type PostTemplate } from '@lite/shared';
+import { MAX_HASHTAGS, POST_CHANNEL_LABEL, hashtagCount, type AiJobState, type CaptionDraft, type PostChannel, type PostMediaInput, type PostTemplate } from '@lite/shared';
 import { ChevronRight, Refresh, Pick, Field, Segmented, Avatar, Button, Card, Chip, Input, Textarea, canvasBlob, cn, loadImage, renderTemplate, useToast, Ban, Bookmark, Check, Heart, ImagePlus, Loader, MessageCircle, Send, Sparkles, X } from '@lite/ui';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -67,6 +67,16 @@ function Composer() {
   const [pick, setPick] = useState(0);
   const [caption, setCaption] = useState('');
   const [tags, setTags] = useState<string[]>([]);
+  const [tagIn, setTagIn] = useState('');
+  /** 해시태그 넣기: 라벨로 하나씩, 인스타 제한에 맞춰 5개까지 */
+  function addTag() {
+    const L = [...new Set(tagIn.split(/[\s,]+/).map((t) => t.replace(/^#+/, '').trim()).filter((t) => t && !tags.includes(t)))];
+    setTagIn('');
+    if (!L.length) return;
+    const room = MAX_HASHTAGS - tags.length;
+    if (L.length > room) toast(`해시태그는 ${MAX_HASHTAGS}개까지예요. 인스타가 그 이상은 받지 않아요`);
+    if (room > 0) setTags([...tags, ...L.slice(0, room)]);
+  }
   const [when, setWhen] = useState<'now' | 'later'>('now');
   const [at, setAt] = useState(() => {
     const d = new Date(Date.now() + 86_400_000);
@@ -153,7 +163,7 @@ function Composer() {
   function choose(list: CaptionDraft[], i: number) {
     setPick(i);
     setCaption(list[i].caption);
-    setTags(list[i].hashtags);
+    setTags(list[i].hashtags.slice(0, MAX_HASHTAGS));
   }
 
   // 템플릿에 '제목' 글자 칸이 있으면 고른 초안의 제목을 넣는다 (사장님이 직접 고친 뒤에는 그대로 둔다)
@@ -222,7 +232,8 @@ function Composer() {
   }
 
   const canWrite = memo.trim().length > 0 || media.length > 0;
-  const canSubmit = caption.trim().length > 0 && channels.length > 0 && media.length > 0;
+  const tooManyTags = channels.some((c) => c === 'ig' || c === 'reel') && tags.length + hashtagCount(caption) > MAX_HASHTAGS;
+  const canSubmit = caption.trim().length > 0 && channels.length > 0 && media.length > 0 && !tooManyTags;
 
   return (
     <div>
@@ -377,13 +388,37 @@ function Composer() {
                   ))}
                 </div>
                 <Textarea aria-label="올릴 글" className="mt-4" rows={6} value={caption} onChange={(e) => setCaption(e.target.value)} />
-                <div className="mt-3 flex flex-wrap gap-2">
+                <p className="mt-4 mb-2 text-label font-medium text-ink-2">
+                  해시태그 {tags.length}/{MAX_HASHTAGS}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
                   {tags.map((t) => (
                     <button key={t} onClick={() => setTags((v) => v.filter((x) => x !== t))} aria-label={`${t} 빼기`} className="relative inline-flex h-8 items-center gap-1 rounded-full bg-muted pr-2 pl-3 after:absolute after:-inset-y-1.5 after:inset-x-0 text-label text-ink hover:bg-hover">
                       #{t} <X className="size-4 text-ink-2" />
                     </button>
                   ))}
+                  {tags.length < MAX_HASHTAGS && (
+                    <input
+                      value={tagIn}
+                      onChange={(e) => setTagIn(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.nativeEvent.isComposing) return;
+                        if (e.key === 'Enter' || e.key === ' ' || e.key === ',') {
+                          e.preventDefault();
+                          addTag();
+                        } else if (e.key === 'Backspace' && !tagIn && tags.length) setTags(tags.slice(0, -1));
+                      }}
+                      onBlur={addTag}
+                      placeholder={tags.length ? '+ 해시태그' : '해시태그를 적고 엔터'}
+                      aria-label="해시태그 넣기"
+                      className="h-8 min-w-32 flex-1 rounded-full bg-transparent px-3 text-label text-ink outline-none ring-1 ring-line placeholder:text-ink-3 focus:ring-ink-2"
+                    />
+                  )}
                 </div>
+                {tags.length >= MAX_HASHTAGS && <p className="mt-2 text-xs text-ink-2">인스타는 해시태그를 {MAX_HASHTAGS}개까지만 받아요</p>}
+                {hashtagCount(caption) > 0 && tags.length + hashtagCount(caption) > MAX_HASHTAGS && (
+                  <p className="mt-2 text-xs text-bad">글 속 해시태그까지 {tags.length + hashtagCount(caption)}개예요. 인스타는 {MAX_HASHTAGS}개까지라 글 속 해시태그를 빼 주세요</p>
+                )}
                 <Button variant="secondary" size="sm" className="mt-4" onClick={() => write()}>
                   <Refresh className="size-4" /> 다시 쓰기
                 </Button>
@@ -405,7 +440,7 @@ function Composer() {
           </Step>
 
           <div className="sticky bottom-[calc(76px+var(--lite-safe-bottom,env(safe-area-inset-bottom,0px)))] z-20 -mx-4 bg-canvas px-4 py-3 lg:static lg:m-0 lg:p-0">
-            {!canSubmit && <p className="mb-2 text-center text-xs text-ink-2">사진 · 올릴 곳 · 글이 있어야 올릴 수 있어요</p>}
+            {!canSubmit && <p className="mb-2 text-center text-xs text-ink-2">{tooManyTags ? `해시태그는 ${MAX_HASHTAGS}개까지만 올릴 수 있어요` : '사진 · 올릴 곳 · 글이 있어야 올릴 수 있어요'}</p>}
             <Button block size="lg" disabled={!canSubmit} loading={saving} onClick={submit}>
               {saving && stage ? stage : when === 'later' ? '예약하기' : '지금 올리기'}
             </Button>

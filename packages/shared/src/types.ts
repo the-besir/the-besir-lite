@@ -233,6 +233,10 @@ export interface InboxCounts {
 export type PostChannel = 'ig' | 'reel' | 'story' | 'th';
 
 export const POST_CHANNEL_LABEL: Record<PostChannel, string> = { ig: '피드', reel: '릴스', story: '스토리', th: '스레드' };
+/** 인스타는 게시물 하나에 해시태그를 5개까지만 받는다 */
+export const MAX_HASHTAGS = 5;
+/** 글 안 해시태그 개수 (띄어쓰기 뒤 # 만) */
+export const hashtagCount = (s: string) => (String(s ?? '').match(/(^|\s)#[^\s#]+/g) ?? []).length;
 
 export type PostStatus = 'draft' | 'scheduled' | 'publishing' | 'done' | 'partial' | 'failed' | 'canceled';
 

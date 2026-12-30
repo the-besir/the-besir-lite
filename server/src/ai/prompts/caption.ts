@@ -1,4 +1,4 @@
-import type { CaptionDraft, PostChannel, ToneSettings } from '@lite/shared';
+import { MAX_HASHTAGS, type CaptionDraft, type PostChannel, type ToneSettings } from '@lite/shared';
 import { extractJson, strs } from './json';
 import { industryName } from './tone';
 
@@ -19,7 +19,7 @@ export function captionInstructions(s: { name: string; industry: string; tone: T
     '- 사진에 보이는 것과 메모에 있는 것만 말한다. 가격 · 할인 · 이벤트 · 영업시간은 메모에 있을 때만.',
     '- 서로 다른 느낌의 3안: 1) 메뉴 소개 2) 매장 일상 · 이야기 3) 짧고 가벼운 한 줄.',
     '- caption 은 본문만(해시태그 빼고) 300자 이내. 스레드에도 올리므로 첫 문장이 눈에 띄게.',
-    `- hashtags 는 # 없이 5~10개. 동네 · 업종 · 메뉴 위주. 매장 주소: ${s.address || '모름'}.`,
+    `- hashtags 는 # 없이 딱 5개(인스타는 5개까지만 받는다). 동네 · 업종 · 메뉴 위주. 매장 주소: ${s.address || '모름'}.`,
     '- title 은 화면에 보일 안 이름(10자 이내).',
     '응답은 JSON 배열 하나만: [{"title":"","caption":"","hashtags":[]}, ...] 3개.',
   ]
@@ -60,7 +60,7 @@ export function parseCaptions(text: string): CaptionDraft[] {
       return {
         title: typeof o.title === 'string' ? o.title.trim().slice(0, 30) : '',
         caption: typeof o.caption === 'string' ? o.caption.trim().slice(0, 2000) : '',
-        hashtags: strs(o.hashtags, 15, 40).map((h) => h.replace(/^#+/, '').replace(/\s+/g, '')).filter(Boolean),
+        hashtags: [...new Set(strs(o.hashtags, 15, 40).map((h) => h.replace(/^#+/, '').replace(/\s+/g, '')).filter(Boolean))].slice(0, MAX_HASHTAGS),
       };
     })
     .filter((d) => d.caption)

@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
-import type { PostChannel, PostMediaInput, TemplateRatio } from '@lite/shared';
+import { MAX_HASHTAGS, hashtagCount, type PostChannel, type PostMediaInput, type TemplateRatio } from '@lite/shared';
 import type { Post, PostMedia, PostStatus, PostTarget } from '@prisma/client';
 import { AiQueue } from '../ai/ai-queue.service';
 import type { AuthUser } from '../auth/auth.types';
@@ -21,6 +21,14 @@ type Full = Post & { media: PostMedia[]; targets: PostTarget[] };
 const INC = { media: true, targets: true } as const;
 
 /** 채널별 본문: 캡션 + 해시태그 (스토리는 글 없음, 스레드는 500자) */
+/** 해시태그 정리: # 빼고, 겹치는 것 빼고, 5개까지 */
+export const cleanHashtags = (L: string[]) => [...new Set(L.map((h) => h.replace(/^#+/, '').replace(/\s+/g, '').trim()).filter(Boolean))].slice(0, MAX_HASHTAGS);
+/** 인스타(피드 · 릴스) 글의 해시태그가 5개를 넘으면 막는다 */
+export function assertHashtags(channels: PostChannel[], caption: string, hashtags: string[]) {
+  if (!channels.some((c) => c === 'ig' || c === 'reel')) return;
+  const n = hashtagCount(captionFor('ig', caption, hashtags));
+  if (n > MAX_HASHTAGS) throw new BadRequestException(`해시태그가 ${n}개예요. 인스타는 ${MAX_HASHTAGS}개까지만 받아요. 글 속 해시태그를 빼 주세요.`);
+}
 export function captionFor(ch: PostChannel, caption: string, hashtags: string[]) {
   if (ch === 'story') return '';
   const tags = hashtags.map((h) => `#${h.replace(/^#+/, '')}`).join(' ');
@@ -120,7 +128,8 @@ export class PostsService {
     if (!channels.length) throw new BadRequestException('올릴 곳을 골라 주세요.');
     const at = d.scheduledAt ? new Date(d.scheduledAt) : null;
     if (at && !Number.isFinite(at.getTime())) throw new BadRequestException('예약 시각이 올바르지 않아요.');
-    const hashtags = (d.hashtags ?? []).map((h) => h.replace(/^#+/, '').trim()).filter(Boolean).slice(0, 30);
+    const hashtags = cleanHashtags(d.hashtags ?? []);
+    assertHashtags(channels, d.caption, hashtags);
     const media = mediaRows(d.media);
     const p = await this.prisma.post.create({
       data: {
@@ -151,9 +160,10 @@ export class PostsService {
     const { post } = await this.access.post(u, id);
     if (!['draft', 'scheduled'].includes(post.status)) throw new BadRequestException('이미 올렸거나 올리는 중이에요.');
     const caption = d.caption ?? post.caption;
-    const hashtags = d.hashtags?.map((h) => h.replace(/^#+/, '').trim()).filter(Boolean) ?? post.hashtags;
+    const hashtags = d.hashtags ? cleanHashtags(d.hashtags) : post.hashtags;
     const channels = d.channels ? [...new Set(d.channels)].filter((c) => CHS.includes(c)) : (post.channels as PostChannel[]);
     const at = d.scheduledAt === undefined ? post.scheduledAt : d.scheduledAt ? new Date(d.scheduledAt) : null;
+    assertHashtags(channels, caption, hashtags);
     await this.prisma.$transaction([
       ...(d.media
         ? [

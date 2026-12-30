@@ -24,7 +24,7 @@ export const DEFAULT_TONE: ToneSettings = {
   signature: '',
   bannedWords: [],
   templateId: null,
-  autoReply: { enabled: true, minRating: 4, at: 'now' },
+  autoReply: { enabled: true, minRating: 4, at: 'now', commentTarget: 'all' },
   commentAutoReply: { enabled: false, since: null },
   autoReplies: {
     naver: { enabled: true, since: null },
@@ -84,8 +84,11 @@ export function toneOf(v: unknown): ToneSettings {
     autoReply: {
       // 네이버 리뷰 자동 답글은 기본으로 켠다 (사장님이 끌 수 있다). enabled 는 autoReplies.naver 와 같은 값
       enabled: ars.naver.enabled,
-      minRating: Math.min(5, Math.max(1, Number(ar.minRating) || 4)),
-      at: ar.at === 'now' || (typeof ar.at === 'string' && /^\d{2}:\d{2}$/.test(ar.at)) ? ar.at : 'now',
+      // 리뷰 대상: 5 · 4 · 1(별점 상관없이 좋은 리뷰)
+      minRating: [5, 4, 1].includes(Number(ar.minRating)) ? Number(ar.minRating) : 4,
+      at: 'now',
+      // 댓글 대상: 질문 뺀 모든 댓글(기본) 또는 좋은 댓글만
+      commentTarget: ar.commentTarget === 'pos' ? 'pos' : 'all',
     },
     // 인스타 · 스레드 댓글 자동 답글 (예전 값): 둘 중 하나라도 켜면 켜짐, since 는 먼저 켠 쪽
     commentAutoReply: {

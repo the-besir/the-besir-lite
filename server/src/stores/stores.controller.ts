@@ -30,6 +30,8 @@ class AutoReplyDto {
   @IsOptional() @IsInt() @Min(1) @Max(5) minRating?: number;
   /** HH:mm 또는 now(바로) */
   @IsOptional() @Matches(/^(\d{2}:\d{2}|now)$/) at?: string;
+  /** 댓글 대상: all(질문 뺀 모든 댓글) · pos(좋은 댓글만) */
+  @IsOptional() @IsIn(['all', 'pos']) commentTarget?: 'all' | 'pos';
 }
 
 class CommentAutoReplyDto {

@@ -55,6 +55,21 @@ export const hasDeliverySales = (ch: string) => (DELIVERY_SALES as string[]).inc
 export const DELIVERY_REVIEWS: ChannelKey[] = ['bm', 'cpe', 'ygy', 'bdtg'];
 export const hasDeliveryReviews = (ch: string) => (DELIVERY_REVIEWS as string[]).includes(ch);
 
+/**
+ * 리뷰 · 댓글 가져오기와 자동 답글 시각 (2026-12-30, 모든 채널 같게). 서버 루틴과 설정 화면이 이 값을 함께 쓴다.
+ * 가져오기 1시간마다 → 가져오고 10분 지나면 → 10분마다 확인할 때 등록 대기 → 맥미니 · Meta API 가 등록
+ */
+export const AUTO_REPLY_TIMING = {
+  /** 가져오기 간격 (분) */
+  collectMin: 60,
+  /** 가져온 뒤 이만큼 지나야 자동 답글 (분) */
+  replyAfterMin: 10,
+  /** 자동 답글 확인 간격 (분, 서버 루틴이 10분마다) */
+  checkEveryMin: 10,
+  /** 댓글: 가져오고 이보다 오래 지나면 자동으로 달지 않는다 (시간) */
+  commentLateHours: 3,
+} as const;
+
 /** 자동 답글을 켤 수 있는 연결 (답글을 실제로 달 수 있는 곳) */
 export type AutoReplyChannel = 'naver' | 'ig' | 'th' | 'bm' | 'cpe' | 'ygy' | 'bdtg';
 export const AUTO_REPLY_CHANNELS: AutoReplyChannel[] = ['naver', 'ig', 'th', 'bm', 'cpe', 'ygy', 'bdtg'];

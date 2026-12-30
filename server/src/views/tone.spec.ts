@@ -25,3 +25,16 @@ describe('toneOf autoReplies (연결마다 자동 답글)', () => {
     expect(t.autoReplies.cpe).toEqual({ enabled: true, since: null });
   });
 });
+
+describe('toneOf 자동 답글 대상', () => {
+  it('리뷰 대상은 5 · 4 · 1(별점 상관없이), 그 밖은 4', () => {
+    expect(toneOf({ autoReply: { minRating: 1 } }).autoReply.minRating).toBe(1);
+    expect(toneOf({ autoReply: { minRating: 5 } }).autoReply.minRating).toBe(5);
+    expect(toneOf({ autoReply: { minRating: 3 } }).autoReply.minRating).toBe(4);
+  });
+  it('댓글 대상은 기본 all, pos 만 따로', () => {
+    expect(toneOf(null).autoReply.commentTarget).toBe('all');
+    expect(toneOf({ autoReply: { commentTarget: 'pos' } }).autoReply.commentTarget).toBe('pos');
+    expect(toneOf({ autoReply: { commentTarget: 'x' } }).autoReply.commentTarget).toBe('all');
+  });
+});

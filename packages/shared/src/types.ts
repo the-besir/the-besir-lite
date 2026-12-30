@@ -84,8 +84,12 @@ export interface ToneSettings {
   emoji: boolean;
   signature: string;
   bannedWords: string[];
-  autoReply: { enabled: boolean; minRating: number; at: string /** HH:mm 또는 now(바로) */ };
-  /** 인스타 · 스레드 댓글 자동 답글: 댓글이 달린 뒤 50 ~ 60분에 단다. 기본 꺼짐, since 는 켠 시각(서버가 정한다) */
+  /**
+   * 자동 답글 공통. minRating: 리뷰 대상 (5 = 5점만, 4 = 4점 이상, 1 = 별점 상관없이 좋은 리뷰).
+   * commentTarget: 댓글 대상 (all = 질문 뺀 모든 댓글, pos = 좋은 댓글만). at 은 예전 네이버 시각 설정(2026-12-30 부터 안 씀)
+   */
+  autoReply: { enabled: boolean; minRating: number; at: string; commentTarget: CommentTarget };
+  /** 인스타 · 스레드 댓글 자동 답글 (예전 값, autoReplies.ig · th 에서 채운다). 가져오고 10분 뒤 첫 확인에 단다 */
   commentAutoReply: { enabled: boolean; since: string | null };
   /**
    * 연결마다 자동 답글 켜기 (2026-12-30). 네이버는 원래 '좋은 리뷰 자동 답글'(기본 켜짐), 인스타 · 스레드는 '댓글 자동 답글',
@@ -96,6 +100,8 @@ export interface ToneSettings {
   /** 게시글 해시태그 (# 없이, 5개까지). 게시글 만들기에서 넣고 빼면 바로 저장되고 새 게시글에 그대로 들어간다 */
   postTags?: string[];
 }
+
+export type CommentTarget = 'all' | 'pos';
 
 export interface ChannelAutoReply {
   enabled: boolean;

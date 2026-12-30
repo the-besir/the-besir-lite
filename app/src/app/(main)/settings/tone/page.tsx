@@ -1,6 +1,6 @@
 'use client';
 
-import { AUTO_REPLY_CHANNELS, CHANNELS, planOf, type AutoReplyChannel, type ToneSettings } from '@lite/shared';
+import { AUTO_REPLY_CHANNELS, AUTO_REPLY_TIMING, CHANNELS, planOf, type AutoReplyChannel, type ToneSettings } from '@lite/shared';
 import { ChannelIcon, ChevronRight, Pick, Select, Badge, Button, Card, Chip, Field, Input, Switch, Textarea, useToast, Plus, X } from '@lite/ui';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -20,16 +20,8 @@ const STYLES: { value: ToneSettings['style']; label: string; sample: string }[] 
 const MAX_BANNED = 30;
 const BAN_SUGGEST = ['서비스', '할인', '무료', '환불', '최고'];
 
-/** 자동 답글 줄마다 짧은 설명 */
-const AUTO_NOTE: Record<AutoReplyChannel, string> = {
-  naver: '좋은 리뷰에 정한 때 달아요',
-  ig: '댓글이 달리고 50 ~ 60분 뒤에, 켠 뒤 댓글부터',
-  th: '댓글이 달리고 50 ~ 60분 뒤에, 켠 뒤 댓글부터',
-  bm: '켠 뒤에 쓰인 좋은 리뷰부터',
-  cpe: '켠 뒤에 쓰인 좋은 리뷰부터',
-  ygy: '켠 뒤에 쓰인 좋은 리뷰부터',
-  bdtg: '켠 뒤에 쓰인 좋은 리뷰부터',
-};
+/** 자동 답글 줄마다: 이 연결에서 다는 것 (리뷰 · 댓글) */
+const isComment = (ch: AutoReplyChannel) => ch === 'ig' || ch === 'th';
 
 export default function TonePage() {
   const { store, me } = useApp();
@@ -57,8 +49,9 @@ export default function TonePage() {
     if (!t.bannedWords.includes(v)) set({ bannedWords: [...t.bannedWords, v] });
     setNewBan('');
   };
-  // 리뷰(인스타 · 스레드 댓글 말고)를 하나라도 켰으면 별점 기준 · 네이버 시각을 보여 준다
-  const reviewOn = linked.some((ch) => ch !== 'ig' && ch !== 'th' && t.autoReplies[ch].enabled);
+  // 대상 고르기: 켜 둔 연결 중 리뷰 · 댓글이 있을 때만
+  const hasReview = linked.some((ch) => !isComment(ch) && t.autoReplies[ch].enabled);
+  const hasComment = linked.some((ch) => isComment(ch) && t.autoReplies[ch].enabled);
 
   async function save() {
     setSaving(true);
@@ -184,8 +177,23 @@ export default function TonePage() {
             자동 답글 {!canAuto && <Badge>결제 후</Badge>}
           </h2>
           <p className="mt-1 text-label text-ink-2">
-            연결한 곳마다 켜고 꺼요. 켜 둔 곳은 더비서가 좋은 리뷰로 본 것에 고른 말투로 답글을 달아요. 불만 · 아쉬운 리뷰와 질문 댓글은 리뷰함에 남겨 두고 사장님이 확인한 뒤 등록해요.
+            연결한 곳마다 켜고 꺼요. 켠 뒤에 들어온 리뷰 · 댓글부터 고른 말투로 달아요. 불만 · 아쉬운 리뷰와 질문 댓글은 리뷰함에 남겨 두면 사장님이 확인한 뒤 등록해요.
           </p>
+          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl bg-block-hi p-4 text-sm lg:bg-card">
+            <dt className="text-ink-2">가져오기</dt>
+            <dd>{AUTO_REPLY_TIMING.collectMin / 60}시간마다 (네이버 · 배달앱 · 인스타 · 스레드 모두)</dd>
+            <dt className="text-ink-2">답글 달기</dt>
+            <dd>
+              가져오고 {AUTO_REPLY_TIMING.replyAfterMin}분 뒤, {AUTO_REPLY_TIMING.checkEveryMin}분마다 확인할 때
+            </dd>
+            <dt className="text-ink-2">실제로 달리는 때</dt>
+            <dd>
+              리뷰 · 댓글이 쓰이고 {AUTO_REPLY_TIMING.collectMin / 60}시간 ~ {AUTO_REPLY_TIMING.collectMin / 60}시간{' '}
+              {AUTO_REPLY_TIMING.replyAfterMin + AUTO_REPLY_TIMING.checkEveryMin}분 뒤쯤
+            </dd>
+            <dt className="text-ink-2">늦은 댓글</dt>
+            <dd>가져오고 {AUTO_REPLY_TIMING.commentLateHours}시간 넘게 지난 댓글에는 달지 않아요</dd>
+          </dl>
           {!canAuto && (
             <Link href="/settings/plan" className="mt-2 inline-flex h-11 items-center gap-1 text-sm font-medium lg:h-8">
               요금제 보기 <ChevronRight className="size-4" />
@@ -202,7 +210,7 @@ export default function TonePage() {
                   <ChannelIcon channel={ch} size={28} />
                   <span className="min-w-0 flex-1">
                     <span className="block text-base font-medium">{CHANNELS[ch].label}</span>
-                    <span className="block text-label text-ink-2">{AUTO_NOTE[ch]}</span>
+                    <span className="block text-label text-ink-2">{isComment(ch) ? '댓글에 달아요' : '리뷰에 달아요'}</span>
                   </span>
                   <Switch
                     checked={t.autoReplies[ch].enabled}
@@ -214,30 +222,28 @@ export default function TonePage() {
               ))}
             </ul>
           )}
-          {reviewOn && (
+          {(hasReview || hasComment) && (
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              {t.autoReplies.naver.enabled && linked.includes('naver') && (
-                <Field label="네이버는 언제 달까요">
-                  <Select
-                    value={t.autoReply.at === 'now' ? 'now' : 'time'}
-                    onChange={(e) => set({ autoReply: { ...t.autoReply, at: e.target.value === 'now' ? 'now' : '21:00' } })}
-                  >
-                    <option value="now">리뷰가 오면 바로</option>
-                    <option value="time">하루 한 번 정한 시각에</option>
+              {hasReview && (
+                <Field label="리뷰는 어디에 달까요">
+                  <Select value={t.autoReply.minRating} onChange={(e) => set({ autoReply: { ...t.autoReply, minRating: Number(e.target.value) } })}>
+                    <option value={5}>좋은 리뷰 중 5점만</option>
+                    <option value={4}>좋은 리뷰 중 4점 이상</option>
+                    <option value={1}>좋은 리뷰 모두 (별점 상관없이)</option>
                   </Select>
                 </Field>
               )}
-              {t.autoReplies.naver.enabled && linked.includes('naver') && t.autoReply.at !== 'now' && (
-                <Field label="등록 시각">
-                  <Input type="time" value={t.autoReply.at} onChange={(e) => set({ autoReply: { ...t.autoReply, at: e.target.value } })} />
+              {hasComment && (
+                <Field label="댓글은 어디에 달까요">
+                  <Select
+                    value={t.autoReply.commentTarget}
+                    onChange={(e) => set({ autoReply: { ...t.autoReply, commentTarget: e.target.value === 'pos' ? 'pos' : 'all' } })}
+                  >
+                    <option value="all">질문 빼고 모든 댓글</option>
+                    <option value="pos">좋은 댓글만</option>
+                  </Select>
                 </Field>
               )}
-              <Field label="별점이 있는 리뷰는">
-                <Select value={t.autoReply.minRating} onChange={(e) => set({ autoReply: { ...t.autoReply, minRating: Number(e.target.value) } })}>
-                  <option value={5}>5점만</option>
-                  <option value={4}>4점 이상</option>
-                </Select>
-              </Field>
             </div>
           )}
         </Card>

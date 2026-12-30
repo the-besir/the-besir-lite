@@ -5,7 +5,6 @@ import {
   aiRepliesLeft,
   allowsAutoReply,
   allowsChannel,
-  autoReplyDue,
   autoReplyEligible,
   canAddStore,
   chargeAmount,
@@ -89,6 +88,8 @@ describe('자동 답글 대상', () => {
     expect(autoReplyEligible(item({}), tone())).toBe(true);
     expect(autoReplyEligible(item({ rating: 3 }), tone())).toBe(false);
     expect(autoReplyEligible(item({ rating: 3 }), tone(true, 3))).toBe(true);
+    // 별점 상관없이 좋은 리뷰 (minRating 1)
+    expect(autoReplyEligible(item({ rating: 2 }), tone(true, 1))).toBe(true);
     expect(autoReplyEligible(item({ aiSentiment: 'mix' }), tone())).toBe(false);
     expect(autoReplyEligible(item({ aiSentiment: 'neg', rating: 5 }), tone())).toBe(false);
     expect(autoReplyEligible(item({ drafts: [] }), tone())).toBe(false);
@@ -99,16 +100,6 @@ describe('자동 답글 대상', () => {
     expect(autoReplyEligible(item({ rating: null, kind: 'comment' }), tone())).toBe(true);
     expect(autoReplyEligible(item({ rating: null, kind: 'review' }), tone())).toBe(true);
     expect(autoReplyEligible(item({ rating: null, kind: 'review', aiSentiment: 'mix' }), tone())).toBe(false);
-  });
-  it('now 는 루틴마다 바로', () => {
-    expect(autoReplyDue('now', '03:17')).toBe(true);
-  });
-  it('정한 시각이 이번 10분 칸에 있을 때', () => {
-    expect(autoReplyDue('21:00', '21:00')).toBe(true);
-    expect(autoReplyDue('21:05', '21:00')).toBe(false);
-    expect(autoReplyDue('21:05', '21:10')).toBe(true);
-    expect(autoReplyDue('21:00', '21:10')).toBe(false);
-    expect(autoReplyDue('bad', '21:00')).toBe(false);
   });
 });
 

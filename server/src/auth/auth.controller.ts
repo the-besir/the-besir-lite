@@ -15,6 +15,8 @@ class OauthDto {
   @IsOptional() @IsString() @MaxLength(5000) idToken?: string;
   /** 애플 form_post 의 user (처음 로그인 때만, JSON 문자열) */
   @IsOptional() @IsString() @MaxLength(2000) user?: string;
+  /** 앱에서 카카오톡으로 로그인하고 받은 액세스 토큰 (있으면 코드 교환 없이) */
+  @IsOptional() @IsString() @MaxLength(2000) accessToken?: string;
 }
 
 class OperatorGoogleDto {
@@ -48,7 +50,7 @@ export class AuthController {
   @Public()
   @HttpCode(200)
   oauth(@Param('provider') provider: string, @Body() d: OauthDto) {
-    return this.auth.oauth(provider, d.code ?? '', d.redirectUri ?? '', d.state, { idToken: d.idToken, user: d.user });
+    return this.auth.oauth(provider, d.code ?? '', d.redirectUri ?? '', d.state, { idToken: d.idToken, user: d.user }, d.accessToken);
   }
 
   /** 운영자 콘솔: 구글 로그인 (사장님 계정은 안 만든다) */

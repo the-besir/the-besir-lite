@@ -22,7 +22,7 @@ The recording starts with launching the app and shows, in order:
 The app is a business tool for owners of small shops in Korea, such as restaurants and cafés. Owners get many reviews on Naver (Korea's largest place-review platform) and comments on Instagram and Threads, but have little time to answer them or to write posts. The app gathers reviews and comments from the owner's own business accounts in one place. AI drafts replies and posts in the owner's tone. The owner checks, edits and publishes them.
 
 3. How to access the main features
-- On the login screen, tap "아이디로 로그인" (Sign in with ID).
+- On the login screen, tap the headline "리뷰 답글부터 인스타까지" 5 times. The ID sign-in form appears (it is hidden for regular users).
 - ID: thebesir-review
 - Password: <PASSWORD>
 - A test store with sample reviews, comments and posts is already connected. No setup is needed.
@@ -61,5 +61,5 @@ Thank you.
 ## 심사 답장 (400자 이하)
 
 ```
-The Besir Lite helps small shop owners in Korea answer Naver reviews and Instagram/Threads comments and write posts with AI. Recording attached. Demo: tap "아이디로 로그인", ID thebesir-review, PW <PASSWORD>. Delete account: Settings > 탈퇴. Services: Apple/Kakao login, Naver, Meta API, Claude AI, Supabase, APNs. Korea only. No IAP: plans sold on web only, no purchase links in app (3.1.3(b)).
+The Besir Lite helps small shop owners in Korea answer Naver reviews and Instagram/Threads comments and write posts with AI. Recording attached. Demo: tap the login headline 5 times to show ID sign-in, ID thebesir-review, PW <PASSWORD>. Delete account: Settings > 탈퇴. Services: Apple/Kakao login, Naver, Meta API, Claude AI, Supabase, APNs. Korea only. No IAP: plans sold on web only, no purchase links in app (3.1.3(b)).
 ```

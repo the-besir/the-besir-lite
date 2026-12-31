@@ -12,7 +12,7 @@ import { MetaPurge } from '../core/meta-purge.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NiceClient } from '../billing/nice.client';
 import { decryptField } from '../common/crypto';
-import { appleProfile, kakaoProfile, kakaoUnlink, naverProfile, type SocialProfile } from './oauth-providers';
+import { appleProfile, kakaoProfile, kakaoProfileFromToken, kakaoUnlink, naverProfile, type SocialProfile } from './oauth-providers';
 import type { JwtPayload } from './auth.types';
 import { googleProfile, operatorAllowed, type GoogleProfile } from './google-login';
 
@@ -58,10 +58,12 @@ export class AuthService {
     redirectUri: string,
     state?: string,
     apple?: { idToken?: string; user?: string },
+    /** 앱에서 카카오톡으로 로그인한 토큰 */
+    accessToken?: string,
   ) {
-    if (provider !== 'apple' && !code) throw new BadRequestException('로그인 코드가 없어요.');
+    if (provider !== 'apple' && !code && !(provider === 'kakao' && accessToken)) throw new BadRequestException('로그인 코드가 없어요.');
     let p: SocialProfile;
-    if (provider === 'kakao') p = await kakaoProfile(code, redirectUri);
+    if (provider === 'kakao') p = accessToken ? await kakaoProfileFromToken(accessToken) : await kakaoProfile(code, redirectUri);
     else if (provider === 'naver') p = await naverProfile(code, state);
     else if (provider === 'apple')
       p = await appleProfile({ code, idToken: apple?.idToken, user: apple?.user, redirectUri });

@@ -4,7 +4,6 @@ import { LiteLogo, Button, ChannelIcon, ChevronLeft, Input, Stars } from '@lite/
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
-import { CompanyFooter } from '@/components/legal';
 import { Logo } from '@/components/logo';
 
 const ERR: Record<string, string> = {
@@ -51,7 +50,14 @@ function Login() {
   const sp = useSearchParams();
   const err = sp.get('error');
   const [devOpen, setDevOpen] = useState(false);
+  // 아이디 로그인은 화면에 두지 않는다 (2027-01-01). 심사용 계정은 /login?id=1 이나 로고를 5번 누르면 보인다
   const [idOpen, setIdOpen] = useState(sp.get('id') === '1');
+  const [taps, setTaps] = useState(0);
+  const tapLogo = () => {
+    const n = taps + 1;
+    setTaps(n);
+    if (n >= 5) setIdOpen(true);
+  };
   const iosApp = useIosApp();
 
   return (
@@ -98,9 +104,13 @@ function Login() {
         <div className="flex flex-1 flex-col lg:justify-center lg:pt-8">
         <div className="flex flex-1 flex-col justify-center lg:flex-none">
           <div className="pt-6 lg:hidden">
-            <Link href="/intro" aria-label="더비서 라이트 소개 페이지로"><Logo size={28} /></Link>
+            {iosApp ? (
+              <button type="button" aria-label="더비서 라이트" onClick={tapLogo}><Logo size={28} /></button>
+            ) : (
+              <Link href="/intro" aria-label="더비서 라이트 소개 페이지로"><Logo size={28} /></Link>
+            )}
           </div>
-          <h1 className="mt-8 text-2xl font-semibold lg:mt-0 lg:text-3xl">
+          <h1 onClick={tapLogo} className="mt-8 text-2xl font-semibold lg:mt-0 lg:text-3xl">
             리뷰 답글부터 인스타까지
             <br />
             더비서와 함께
@@ -121,11 +131,8 @@ function Login() {
                   Apple로 계속하기
                 </button>
                 )}
-                <button onClick={() => setIdOpen((v) => !v)} className="mt-2 h-11 text-label text-ink-2 underline underline-offset-4">
-                  아이디로 로그인
-                </button>
                 {idOpen && (
-                  <form method="post" action="/auth/password" className="flex flex-col gap-2">
+                  <form method="post" action="/auth/password" className="mt-4 flex flex-col gap-2">
                     <Input name="id" autoComplete="username" required placeholder="아이디" />
                     <Input name="password" type="password" autoComplete="current-password" required placeholder="비밀번호" />
                     <Button size="lg" variant="dark" type="submit">
@@ -149,12 +156,7 @@ function Login() {
             </>
           </div>
         </div>
-        <p className="pt-10 pb-6 text-center text-xs text-ink-2">
-          시작할 때 <a href="/terms" className="underline">이용약관</a> · <a href="/privacy" className="underline">개인정보 수집 및 이용</a> · <a href="/third-party" className="underline">제3자 제공</a> 동의를 받아요 (만 14세 이상).
-          <br />
-          <a href="/refund" className="underline">환불 정책</a>
-        </p>
-        <CompanyFooter className="border-t border-line pt-4 pb-6 text-xs text-ink-2" />
+        <div className="pb-6" />
         </div>
       </div>
     </div>

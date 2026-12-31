@@ -109,6 +109,28 @@ export async function kakaoProfile(code: string, redirectUri: string): Promise<S
 }
 
 /**
+ * 앱(iOS · 안드로이드)에서 카카오톡으로 로그인하고 받은 액세스 토큰으로 사장님을 찾는다 (2027-01-01).
+ * 다른 카카오 앱에서 받은 토큰을 넘겨 남의 계정으로 들어오지 못하게, 토큰이 우리 카카오 앱(KAKAO_APP_ID) 것인지 먼저 본다.
+ */
+export async function kakaoProfileFromToken(accessToken: string): Promise<SocialProfile> {
+  const appId = env('KAKAO_APP_ID');
+  if (!appId) throw new ServiceUnavailableException('카카오 앱 로그인이 설정되지 않았어요 (KAKAO_APP_ID).');
+  const auth = { authorization: `Bearer ${accessToken}` };
+  const info = await fetchJson<{ id: number; app_id: number }>('https://kapi.kakao.com/v1/user/access_token_info', {
+    headers: auth,
+    label: '카카오',
+  }).catch((e: Error) => {
+    throw new BadRequestException(`카카오 로그인에 실패했어요. ${e.message}`);
+  });
+  if (String(info.app_id) !== appId.trim()) throw new UnauthorizedException('다른 앱의 카카오 로그인이에요.');
+  const me = await fetchJson<KakaoMe>('https://kapi.kakao.com/v2/user/me', { headers: auth, label: '카카오' }).catch((e: Error) => {
+    throw new BadRequestException(`카카오 사용자 정보를 받지 못했어요. ${e.message}`);
+  });
+  const agreedTerms = await kakaoAgreedTerms(accessToken);
+  return { ...kakaoToProfile(me), ...(agreedTerms ? { agreedTerms } : {}) };
+}
+
+/**
  * 동의한 약관 태그 목록에서 태그만 뽑는다. 응답 모양이 달라도 읽는다:
  * 카카오 v2 { service_terms: [{ tag, agreed }] }, 카카오 v1 { allowed_service_terms: [{ tag }] },
  * 네이버 { agreementInfos: [{ termCode }] }. agreed 가 false 인 것은 뺀다

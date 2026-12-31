@@ -1,4 +1,4 @@
-import { kakaoPhone, kakaoProfile, kakaoToProfile, kakaoUnlink } from './oauth-providers';
+import { kakaoPhone, kakaoProfile, kakaoProfileFromToken, kakaoToProfile, kakaoUnlink } from './oauth-providers';
 
 const ENV = { ...process.env };
 let fetchSpy: jest.SpyInstance;
@@ -126,5 +126,30 @@ describe('kakaoUnlink', () => {
     process.env.KAKAO_ADMIN_KEY = 'adm';
     reply({ 'https://kapi.kakao.com/v1/user/unlink': { status: 401, body: { msg: 'wrong key' } } });
     expect(await kakaoUnlink('42')).toBe('fail');
+  });
+});
+
+describe('kakaoProfileFromToken (앱에서 카카오톡 로그인)', () => {
+  it('503 without KAKAO_APP_ID', async () => {
+    delete process.env.KAKAO_APP_ID;
+    await expect(kakaoProfileFromToken('AT')).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('rejects a token from another kakao app', async () => {
+    process.env.KAKAO_APP_ID = '111';
+    reply({ 'https://kapi.kakao.com/v1/user/access_token_info': { body: { id: 42, app_id: 999 } } });
+    await expect(kakaoProfileFromToken('AT')).rejects.toMatchObject({ status: 401 });
+    expect(calls.some((c) => String(c.url).includes('/v2/user/me'))).toBe(false);
+  });
+
+  it('reads the user when the token is ours', async () => {
+    process.env.KAKAO_APP_ID = '111';
+    reply({
+      'https://kapi.kakao.com/v1/user/access_token_info': { body: { id: 42, app_id: 111 } },
+      'https://kapi.kakao.com/v2/user/me': { body: { id: 42, kakao_account: { profile: { nickname: '김사장' } } } },
+    });
+    const p = await kakaoProfileFromToken('AT');
+    expect(p).toMatchObject({ id: '42', name: '김사장' });
+    expect((calls[0].init.headers as Record<string, string>).authorization).toBe('Bearer AT');
   });
 });

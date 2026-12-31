@@ -135,6 +135,7 @@ class MainActivity : AppCompatActivity() {
             WindowInsetsCompat.CONSUMED
         }
 
+        KakaoSignIn.setup(this)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         CookieManager.getInstance().setAcceptCookie(true)
         webView = WebView(this)
@@ -344,6 +345,12 @@ class MainActivity : AppCompatActivity() {
     private fun route(view: WebView, uri: Uri): Boolean {
         when (uri.scheme?.lowercase()) {
             "http", "https" -> {
+                // 카카오 로그인은 카카오톡이 깔려 있으면 카카오톡 앱으로 (없으면 아래에서 웹 화면으로)
+                if (view === webView && KakaoSignIn.isAuthorize(uri) && KakaoSignIn.available(this)) {
+                    val cur = Uri.parse(webView.url ?: "").takeIf { isInternal(it) } ?: Uri.parse(BuildConfig.START_URL)
+                    KakaoSignIn.start(this, webView, cur, uri)
+                    return true
+                }
                 // 앱 호스트 · 소셜 로그인 화면(카카오 · 네이버 · 애플)은 앱 안에서 연다
                 if (isInternal(uri) || isLoginPage(uri)) return false
                 openTab(uri)

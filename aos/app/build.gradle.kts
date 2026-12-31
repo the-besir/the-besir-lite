@@ -19,6 +19,8 @@ val startUrl = "https://lite.the-besir.com"
 val hosts = "lite.the-besir.com"
 // 개발 빌드만: ./gradlew installDebug -PliteStartUrl=http://10.0.2.2:16000 (에뮬레이터에서 맥의 localhost)
 val devStartUrl = providers.gradleProperty("liteStartUrl").orNull
+// 카카오 디벨로퍼스 › 앱 키 › 네이티브 앱 키 (비밀이 아니다. 앱에 들어간다). 비어 있으면 카카오 로그인은 웹 화면으로 한다
+val kakaoKey = ""
 
 android {
     namespace = "kr.thebesir.lite"
@@ -29,11 +31,14 @@ android {
         applicationId = "kr.thebesir.lite"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
         resValue("string", "app_name", "더비서 라이트")
         buildConfigField("String", "START_URL", "\"$startUrl\"")
         buildConfigField("String", "HOSTS", "\"$hosts\"")
+        buildConfigField("String", "KAKAO_KEY", "\"$kakaoKey\"")
+        // 카카오톡 로그인에서 돌아오는 주소 kakao{키}://oauth (키가 없으면 쓰이지 않는 이름)
+        manifestPlaceholders["kakaoScheme"] = if (kakaoKey.isEmpty()) "kakao-none" else "kakao$kakaoKey"
     }
 
     signingConfigs {
@@ -84,6 +89,7 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.11.0")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.browser:browser:1.9.0")
+    implementation("com.kakao.sdk:v2-user:2.26.0")
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
 }

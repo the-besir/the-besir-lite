@@ -199,6 +199,13 @@ extension WebViewController: WKNavigationDelegate {
                 AppleSignIn(webView: webView, host: self, origin: cur).start()
                 return
             }
+            // 카카오 로그인은 카카오톡이 깔려 있으면 카카오톡 앱으로 (없으면 아래에서 웹 화면으로)
+            if KakaoSignIn.isAuthorize(url), KakaoSignIn.available, action.targetFrame?.isMainFrame != false {
+                decisionHandler(.cancel)
+                let cur = webView.url.flatMap { AppConfig.isInternal($0) ? $0 : nil } ?? AppConfig.startURL
+                KakaoSignIn(webView: webView, host: self, origin: cur, authorizeURL: url).start()
+                return
+            }
             // 앱 호스트, 그리고 페이지 안의 iframe(지도 · 결제창 등)은 그대로 연다
             // 앱 호스트 · 소셜 로그인 화면(카카오 · 네이버 · 애플)은 앱 안에서 연다
             if AppConfig.isInternal(url) || AppConfig.isLoginPage(url) || action.targetFrame?.isMainFrame == false { return decisionHandler(.allow) }

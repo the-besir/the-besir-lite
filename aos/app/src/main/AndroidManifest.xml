@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <queries>
+        <!-- 카카오톡이 깔렸는지 (카카오톡으로 로그인) -->
+        <package android:name="com.kakao.talk" />
         <!-- 사진 올리기에서 카메라 앱으로 찍기 (CAMERA 권한 없이 카메라 앱에 맡긴다) -->
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
@@ -39,6 +41,18 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 카카오톡 로그인에서 돌아오는 곳 (kakao{네이티브 앱 키}://oauth) -->
+        <activity
+            android:name="com.kakao.sdk.auth.AuthCodeHandlerActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:host="oauth" android:scheme="${kakaoScheme}" />
             </intent-filter>
         </activity>
 

@@ -20,7 +20,7 @@ val hosts = "lite.the-besir.com"
 // 개발 빌드만: ./gradlew installDebug -PliteStartUrl=http://10.0.2.2:16000 (에뮬레이터에서 맥의 localhost)
 val devStartUrl = providers.gradleProperty("liteStartUrl").orNull
 // 카카오 디벨로퍼스 › 앱 키 › 네이티브 앱 키 (비밀이 아니다. 앱에 들어간다). 비어 있으면 카카오 로그인은 웹 화면으로 한다
-val kakaoKey = ""
+val kakaoKey = "3e2efbe6ab750035e00ac5cbdbd99021"
 
 android {
     namespace = "kr.thebesir.lite"

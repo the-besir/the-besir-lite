@@ -112,9 +112,11 @@ export async function kakaoProfile(code: string, redirectUri: string): Promise<S
  * 앱(iOS · 안드로이드)에서 카카오톡으로 로그인하고 받은 액세스 토큰으로 사장님을 찾는다 (2027-01-01).
  * 다른 카카오 앱에서 받은 토큰을 넘겨 남의 계정으로 들어오지 못하게, 토큰이 우리 카카오 앱(KAKAO_APP_ID) 것인지 먼저 본다.
  */
+const KAKAO_APP_ID_DEFAULT = '1704462';
+
 export async function kakaoProfileFromToken(accessToken: string): Promise<SocialProfile> {
-  const appId = env('KAKAO_APP_ID');
-  if (!appId) throw new ServiceUnavailableException('카카오 앱 로그인이 설정되지 않았어요 (KAKAO_APP_ID).');
+  // 카카오 디벨로퍼스 "더비서" 앱 (REST 키 · 네이티브 앱 키가 이 앱). 비밀이 아니라 기본값으로 둔다
+  const appId = env('KAKAO_APP_ID') || KAKAO_APP_ID_DEFAULT;
   const auth = { authorization: `Bearer ${accessToken}` };
   const info = await fetchJson<{ id: number; app_id: number }>('https://kapi.kakao.com/v1/user/access_token_info', {
     headers: auth,

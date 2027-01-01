@@ -130,9 +130,10 @@ describe('kakaoUnlink', () => {
 });
 
 describe('kakaoProfileFromToken (앱에서 카카오톡 로그인)', () => {
-  it('503 without KAKAO_APP_ID', async () => {
+  it('uses the 더비서 kakao app id when KAKAO_APP_ID is unset', async () => {
     delete process.env.KAKAO_APP_ID;
-    await expect(kakaoProfileFromToken('AT')).rejects.toMatchObject({ status: 503 });
+    reply({ 'https://kapi.kakao.com/v1/user/access_token_info': { body: { id: 42, app_id: 999 } } });
+    await expect(kakaoProfileFromToken('AT')).rejects.toMatchObject({ status: 401 });
   });
 
   it('rejects a token from another kakao app', async () => {

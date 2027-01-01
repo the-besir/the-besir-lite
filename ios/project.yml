@@ -65,5 +65,5 @@ targets:
         # 앱 안에서 여는 호스트(쉼표로 여러 개). 나머지 http(s) 주소는 Safari 화면으로 연다
         LITE_HOSTS: lite.the-besir.com
         # 카카오 디벨로퍼스 › 앱 키 › 네이티브 앱 키 (비밀이 아니다. 앱에 들어간다). 비어 있으면 카카오 로그인은 웹 화면으로 한다
-        KAKAO_NATIVE_APP_KEY: ""
+        KAKAO_NATIVE_APP_KEY: 3e2efbe6ab750035e00ac5cbdbd99021
     scheme: {}
